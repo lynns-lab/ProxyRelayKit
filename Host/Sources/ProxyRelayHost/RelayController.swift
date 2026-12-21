@@ -108,7 +108,9 @@ enum RelayController {
 
     @concurrent
     static func targetsManualRelay() async throws -> Bool {
-        guard let app = ProxymanAgent.runningApp else { return false }
+        guard let app = ProxymanAgent.runningApp else {
+            throw RelayError(message: "Open Proxyman to check its saved External Proxy settings.")
+        }
         let bridge = try ProxymanBridge(app: app)
         defer { bridge.close() }
         let settings = try MacProxyStatus.Route.read(bridge.call("get_external_proxy"))

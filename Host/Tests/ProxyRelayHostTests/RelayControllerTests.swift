@@ -648,6 +648,22 @@ struct RelayControllerTests {
         #expect(!manual.inUse)
     }
 
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStopRetriesAnUnavailableProxyWithoutWritingSettings() async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: { throw POSIXError(.ECONNREFUSED) }) { _ in
+            Issue.record("Unexpected change when Proxyman is unavailable")
+        }
+        #expect(manual.inspectionFailed)
+        #expect(manual.isListening)
+        await manual.stop(targetsRelay: { false }) { _ in Issue.record("Unexpected change after retry") }
+        #expect(!manual.inUse)
+        #expect(manual.error == nil)
+    }
+
     @Test
     func manualRelayLeavesOtherProxyDestinationsAlone() throws {
         for enabled in [true, false] {
