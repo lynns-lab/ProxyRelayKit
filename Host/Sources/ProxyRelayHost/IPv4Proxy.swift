@@ -43,7 +43,7 @@ enum IPv4Proxy {
         }
         guard bound == 0 else {
             if errno == EADDRINUSE {
-                throw RelayError(message: "Port \(port.rawValue) is in use. Stop the other listener and try again.")
+                throw RelayError(localized: "Port \(String(port.rawValue)) is in use. Stop the other listener and try again.")
             }
             throw POSIXError(.init(rawValue: errno) ?? .EIO)
         }

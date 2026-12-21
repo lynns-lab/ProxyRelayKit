@@ -8,7 +8,7 @@ enum RelayController {
         let workspace = NSWorkspace.shared
         let running = ProxymanAgent.runningApp
         guard let url = running ?? workspace.urlForApplication(withBundleIdentifier: "com.proxyman.NSProxy") else {
-            throw RelayError(message: "Proxyman is not installed.")
+            throw RelayError(localized: "Proxyman is not installed.")
         }
         if running == nil {
             // Proxyman may override a different system proxy as soon as it starts.
@@ -17,7 +17,7 @@ enum RelayController {
         }
         if enableMCP {
             let result = try await ProxymanAgent.runCLI(in: url, arguments: ["mcp", "on"], timeout: .seconds(10))
-            guard result.exitCode == 0 else { throw RelayError(message: "Could not enable the Proxyman MCP server.") }
+            guard result.exitCode == 0 else { throw RelayError(localized: "Could not enable the Proxyman MCP server.") }
         }
         if running == nil {
             let config = NSWorkspace.OpenConfiguration()
@@ -46,7 +46,7 @@ enum RelayController {
                     if try !current.shouldRemoveRelay(ProxymanAgent.registration) {
                         return current
                     }
-                    throw RelayError(message: "Open Proxyman before removing the relay.")
+                    throw RelayError(localized: "Open Proxyman before removing the relay.")
                 }
                 return try await configure(action, app: app, starting: false)
             }
@@ -64,7 +64,7 @@ enum RelayController {
                         throw RelayError(message: "\(failure.localizedDescription) \(error.localizedDescription)")
                     }
                 }
-                if enableMCP { throw RelayError(message: "\(failure.localizedDescription) The MCP server is still enabled.") }
+                if enableMCP { throw RelayError(localized: "\(failure.localizedDescription) The MCP server is still enabled.") }
                 throw failure
             }
         }
@@ -73,7 +73,7 @@ enum RelayController {
     private static func disableLaunchProxy(in app: URL) async throws {
         guard await RelaySnapshot.read().systemProxy == true else { return }
         let result = try await ProxymanAgent.runCLI(in: app, arguments: ["proxy", "off"], timeout: .seconds(10))
-        try result.requireSuccess("Could not turn the Mac system proxy back off.")
+        try result.requireSuccess(String(localized: "Could not turn the Mac system proxy back off."))
     }
 
     private static func configure(_ action: Action, app: URL, starting: Bool, launched: Bool = false) async throws -> MacProxyStatus {
@@ -102,14 +102,14 @@ enum RelayController {
     struct UnconfirmedRoute: LocalizedError {
         let cause: Error
         var errorDescription: String? {
-            "Could not confirm the External Proxy change. \(cause.localizedDescription)"
+            String(localized: "Could not confirm the External Proxy change. \(cause.localizedDescription)")
         }
     }
 
     @concurrent
     static func targetsManualRelay() async throws -> Bool {
         guard let app = ProxymanAgent.runningApp else {
-            throw RelayError(message: "Open Proxyman to check its saved External Proxy settings.")
+            throw RelayError(localized: "Open Proxyman to check its saved External Proxy settings.")
         }
         let bridge = try ProxymanBridge(app: app)
         defer { bridge.close() }
@@ -119,7 +119,7 @@ enum RelayController {
     @concurrent
     static func setManualRoute(enabled: Bool) async throws {
         guard let app = ProxymanAgent.runningApp else {
-            throw RelayError(message: "Open Proxyman and try again.")
+            throw RelayError(localized: "Open Proxyman and try again.")
         }
         try await ProxymanAgent.registration.withLock {
             let bridge = try ProxymanBridge(app: app)
@@ -139,14 +139,14 @@ enum RelayController {
         }
         let current = try read()
         guard current != .conflict else {
-            throw RelayError(message: "Another External Proxy configuration is in use. Review it in Proxyman.")
+            throw RelayError(localized: "Another External Proxy configuration is in use. Review it in Proxyman.")
         }
         let destination: Route = enabled ? .proxyRelay : .inactive
         guard current != destination else { return }
         do {
             _ = try call("set_external_proxy", Route.settings(enabled: enabled))
             guard try read() == destination else {
-                throw RelayError(message: "Check the SOCKS settings in Proxyman.")
+                throw RelayError(localized: "Check the SOCKS settings in Proxyman.")
             }
         } catch {
             // Proxyman can save the route before it acknowledges the write.
@@ -165,14 +165,14 @@ enum RelayController {
                 guard try current.shouldRemoveRelay(registration) else { return current }
                 current = try await read()
                 guard current.externalProxy == initial.externalProxy else {
-                    throw RelayError(message: "External Proxy changed while checking the relay. Review the settings and try again.")
+                    throw RelayError(localized: "External Proxy changed while checking the relay. Review the settings and try again.")
                 }
                 if current.usesRelay {
                     try write("set_external_proxy", MacProxyStatus.Route.settings(enabled: false))
                     changes.append("External Proxy")
                     current = try await read()
                     guard current.externalProxy == .inactive else {
-                        throw RelayError(message: "Could not confirm that External Proxy is off. The relay is still installed.")
+                        throw RelayError(localized: "Could not confirm that External Proxy is off. The relay is still installed.")
                     }
                 }
                 try await registration.update(false)
@@ -190,7 +190,7 @@ enum RelayController {
             let installed = try initial.registered && loaded && registration.isCurrent()
             func waitForChange() async throws -> MacProxyStatus {
                 guard ContinuousClock.now < deadline else {
-                    throw RelayError(message: "Relay startup timed out. Check \(registration.logURL.path).")
+                    throw RelayError(localized: "Relay startup timed out. Check \(registration.logURL.path).")
                 }
                 try await Task.sleep(for: .milliseconds(250))
                 return try await read()
@@ -221,7 +221,7 @@ enum RelayController {
                     let original = error
                     do { current = try await read() }
                     catch {
-                        pendingError = RelayError(message: "\(original.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
+                        pendingError = RelayError(localized: "\(original.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
                         return
                     }
                     if current.targetsRelay == false { throw original }
@@ -234,7 +234,7 @@ enum RelayController {
                     return
                 }
                 guard !current.ready else { return }
-                let failure = RelayError(message: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
+                let failure = RelayError(localized: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
                 if current.targetsRelay == false {
                     changes.removeAll { $0 == "set_external_proxy" }
                     throw failure
@@ -264,7 +264,7 @@ enum RelayController {
             return current
         } catch {
             if changes.isEmpty { throw error }
-            throw RelayError(message: "\(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")
+            throw RelayError(localized: "\(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")
         }
     }
 }

@@ -32,7 +32,7 @@ final class ProxymanBridge {
                 "clientInfo": ["name": "ProxyRelay", "version": "1"]
             ])
             guard result["protocolVersion"] as? String == "2025-06-18" else {
-                throw RelayError(message: "Proxyman returned an unsupported MCP protocol version.")
+                throw RelayError(localized: "Proxyman returned an unsupported MCP protocol version.")
             }
             try send(["jsonrpc": "2.0", "method": "notifications/initialized"])
         } catch {
@@ -51,7 +51,7 @@ final class ProxymanBridge {
         let result = try request("tools/call", ["name": name, "arguments": arguments])
         guard result["isError"] as? Bool != true else {
             // Do not echo raw bridge diagnostics: they can contain proxy credentials.
-            throw RelayError(message: "Proxyman could not run \(name). Check that Proxyman is running and its MCP server is enabled.")
+            throw RelayError(localized: "Proxyman could not run \(name). Check that Proxyman is running and its MCP server is enabled.")
         }
         return result["structuredContent"] as? [String: Any] ?? [:]
     }
@@ -74,7 +74,7 @@ final class ProxymanBridge {
                 let response = try JSONSerialization.jsonObject(with: line) as? [String: Any]
                 guard response?["id"] as? Int == requestID else { continue }
                 guard let result = response?["result"] as? [String: Any] else {
-                    throw RelayError(message: "The Proxyman MCP server could not handle \(method).")
+                    throw RelayError(localized: "The Proxyman MCP server could not handle \(method).")
                 }
                 return result
             }
@@ -89,7 +89,7 @@ final class ProxymanBridge {
             }
             let data = output.fileHandleForReading.availableData
             guard !data.isEmpty else {
-                throw RelayError(message: "Lost the connection to Proxyman. Check the MCP server settings.")
+                throw RelayError(localized: "Lost the connection to Proxyman. Check the MCP server settings.")
             }
             buffer.append(data)
         }

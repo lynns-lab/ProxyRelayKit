@@ -25,7 +25,7 @@ final class DevicesModel {
                 let pasteboard = NSPasteboard.general
                 pasteboard.clearContents()
                 guard pasteboard.setString(value, forType: .string) else {
-                    throw RelayError(message: "Could not copy to the Mac clipboard.")
+                    throw RelayError(localized: "Could not copy to the Mac clipboard.")
                 }
             }
             return true
@@ -107,12 +107,12 @@ private struct DeviceProxyGuide: View {
     var body: some View {
         Section {
             HStack(alignment: .top, spacing: 12) {
-                Step(title: "1. Settings → Wi-Fi", image: "wifi-settings",
-                     instruction: "Tap ⓘ next to your Wi-Fi network.")
-                Step(title: "2. Configure Proxy", image: "wifi-proxy",
-                     instruction: "Scroll down and tap Configure Proxy.")
-                Step(title: "3. Manual", image: "manual-proxy",
-                     instruction: "Note the old settings, enter the server and port, then tap Save.")
+                Step(title: String(localized: "1. Settings → Wi-Fi"), image: "wifi-settings",
+                     instruction: String(localized: "Tap ⓘ next to your Wi-Fi network."))
+                Step(title: String(localized: "2. Configure Proxy"), image: "wifi-proxy",
+                     instruction: String(localized: "Scroll down and tap Configure Proxy."))
+                Step(title: String(localized: "3. Manual"), image: "manual-proxy",
+                     instruction: String(localized: "Note the old settings, enter the server and port, then tap Save."))
             }
         } header: {
             Text("Set Up the Wi-Fi Proxy")
@@ -164,13 +164,13 @@ private struct DeviceProxySettings: View {
     var body: some View {
         Group {
             if let address, !address.isEmpty {
-                row("Server", value: address)
+                row(String(localized: "Server"), value: address)
             } else if device != nil {
                 Text("Select the device in Xcode, then refresh.").foregroundStyle(.secondary)
             } else {
-                LabeledContent("Server", value: "Unavailable")
+                LabeledContent("Server", value: String(localized: "Unavailable"))
             }
-            if let port { row("Port", value: String(port)) }
+            if let port { row(String(localized: "Port"), value: String(port)) }
             if let copyError = model.copyErrors[device?.id] {
                 Text(copyError).foregroundStyle(.red).textSelection(.enabled)
             }
@@ -184,11 +184,12 @@ private struct DeviceProxySettings: View {
     }
 
     private func row(_ field: String, value: String) -> some View {
-        HStack {
+        let action = String(localized: "Copy \(field) to \(destination)")
+        return HStack {
             Text(field)
             Spacer()
             Text(value).monospaced().foregroundStyle(.secondary).textSelection(.enabled)
-            Button("Copy \(field) to \(destination)", systemImage: copiedValue == value ? "checkmark" : "doc.on.doc") {
+            Button(action, systemImage: copiedValue == value ? "checkmark" : "doc.on.doc") {
                 copiedValue = nil
                 Task {
                     if await model.copy(value, to: device) { copiedValue = value }
@@ -196,7 +197,7 @@ private struct DeviceProxySettings: View {
             }
             .buttonStyle(.borderless)
             .labelStyle(.iconOnly)
-            .help("Copy \(field) to \(destination)")
+            .help(action)
             .disabled(model.copying.contains(device?.id))
         }
         .accessibilityElement(children: .contain)

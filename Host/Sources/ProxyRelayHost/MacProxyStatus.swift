@@ -56,7 +56,7 @@ struct MacProxyStatus: Encodable {
                   let active = socks["isEnabled"] as? Bool,
                   let auth = socks["isRequireAuth"] as? Bool,
                   let host = socks["host"] as? String, let port = socks["port"] as? Int else {
-                throw RelayError(message: "Could not read the External Proxy settings from Proxyman.")
+                throw RelayError(localized: "Could not read the External Proxy settings from Proxyman.")
             }
             // Even an inactive profile may hold settings we cannot recover from a redacted response.
             let other = ["http", "https", "pac"].contains { key in
@@ -83,7 +83,7 @@ struct MacProxyStatus: Encodable {
                address.rawValue != IPv4Address.loopback.rawValue, address.rawValue != IPv4Address.any.rawValue {
                 return false
             }
-            throw RelayError(message: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
+            throw RelayError(localized: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
         }
     }
 
@@ -130,7 +130,7 @@ struct MacProxyStatus: Encodable {
         guard let enabled = proxy["systemProxyEnabled"] as? Bool,
               let settings = preferences["settings"] as? [[String: Any]],
               let auto = settings.first(where: { $0["key"] as? String == key })?["value"] as? Bool else {
-            throw RelayError(message: "Could not read the proxy settings from Proxyman.")
+            throw RelayError(localized: "Could not read the proxy settings from Proxyman.")
         }
         proxymanPort = try ProxymanAgent.ProxyHost(status: proxy)?.port
         proxymanSystemProxy = enabled
@@ -144,10 +144,10 @@ struct MacProxyStatus: Encodable {
 
     func checkSetup() throws {
         guard externalProxy != .conflict else {
-            throw RelayError(message: "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay.")
+            throw RelayError(localized: "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay.")
         }
         guard systemProxy == false || proxymanSystemProxy == true else {
-            throw RelayError(message: "Could not confirm that the Mac system proxy is off.")
+            throw RelayError(localized: "Could not confirm that the Mac system proxy is off.")
         }
     }
 
@@ -157,7 +157,7 @@ struct MacProxyStatus: Encodable {
         // Another service can use the same SOCKS endpoint when ProxyRelay isn't installed.
         guard try registered || registration.isLoaded() else { return false }
         guard externalProxy != .conflict else {
-            throw RelayError(message: "A different External Proxy configuration is in use. Resolve the conflict before removing the relay.")
+            throw RelayError(localized: "A different External Proxy configuration is in use. Resolve the conflict before removing the relay.")
         }
         if usesRelay { try registration.checkPortOwnership() }
         return true
@@ -166,14 +166,14 @@ struct MacProxyStatus: Encodable {
     func checkSystemProxyOff() throws {
         try checkSetup()
         guard systemProxy == false, proxymanSystemProxy == false, overrideAtLaunch == false else {
-            throw RelayError(message: "Could not confirm that the Mac system proxy and Proxyman’s launch override are off.")
+            throw RelayError(localized: "Could not confirm that the Mac system proxy and Proxyman’s launch override are off.")
         }
     }
 
     private func checkListener() throws {
         try checkSystemProxyOff()
         guard relayListening else {
-            throw RelayError(message: "Proxyman or the relay is not listening.")
+            throw RelayError(localized: "Proxyman or the relay is not listening.")
         }
     }
 

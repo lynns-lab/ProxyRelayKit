@@ -18,22 +18,22 @@ final class RelayModel {
 
     var title: String {
         if manual.isListening {
-            return "Listening · Total connections: \(manual.connectionCount)"
+            return String(localized: "Listening · Total connections: \(manual.connectionCount)")
         }
-        if manual.isActive { return "Starting" }
+        if manual.isActive { return String(localized: "Starting") }
         switch operation {
-        case .setup: return "Setting Up"
-        case .teardown: return "Removing"
+        case .setup: return String(localized: "Setting Up")
+        case .teardown: return String(localized: "Removing")
         case .status, nil: break
         }
-        guard let snapshot else { return "Checking" }
-        if loadedWithoutPlist { return "Reinstall Relay" }
-        if !snapshot.registered { return "Stopped" }
-        if !snapshot.proxymanRunning { return "Waiting for Proxyman" }
-        if status?.externalProxy == .conflict { return "External Proxy Conflict" }
-        if status?.ready == true { return "Listening" }
-        if snapshot.port == nil { return "Waiting for Relay" }
-        return "Not Ready"
+        guard let snapshot else { return String(localized: "Checking") }
+        if loadedWithoutPlist { return String(localized: "Reinstall Relay") }
+        if !snapshot.registered { return String(localized: "Stopped") }
+        if !snapshot.proxymanRunning { return String(localized: "Waiting for Proxyman") }
+        if status?.externalProxy == .conflict { return String(localized: "External Proxy Conflict") }
+        if status?.ready == true { return String(localized: "Listening") }
+        if snapshot.port == nil { return String(localized: "Waiting for Relay") }
+        return String(localized: "Not Ready")
     }
 
     var canChange: Bool { (operation == nil || operation == .status) && !manual.isBusy }
@@ -117,12 +117,12 @@ final class RelayModel {
     func openSettings() async {
         do {
             guard let app = ProxymanAgent.runningApp else {
-                throw RelayError(message: "Open Proxyman and try again.")
+                throw RelayError(localized: "Open Proxyman and try again.")
             }
             let result = try await ProxymanAgent.runCLI(
                 in: app, arguments: ["external-proxy", "open"], timeout: .seconds(10)
             )
-            try result.requireSuccess("Could not open External Proxy settings.")
+            try result.requireSuccess(String(localized: "Could not open External Proxy settings."))
         } catch { changeError = error.localizedDescription }
     }
 }
@@ -224,14 +224,14 @@ final class ManualRelayModel {
             guard isListening else { return }
             if connected {
                 route = .connected
-                error = "Proxyman is using this relay. Disconnect it before stopping."
+                error = String(localized: "Proxyman is using this relay. Disconnect it before stopping.")
             } else {
                 route = .unmanaged
                 error = nil
             }
         } catch {
             route = .unverified
-            self.error = "Check External Proxy before stopping. " + error.localizedDescription
+            self.error = String(localized: "Check External Proxy before stopping. \(error.localizedDescription)")
         }
     }
 
@@ -253,7 +253,7 @@ final class ManualRelayModel {
                 // until we see it or the user confirms a manual disconnection.
                 if route == .enabling {
                     guard try await targetsRelay() else {
-                        error = "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually."
+                        error = String(localized: "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually.")
                         return
                     }
                     route = .connected
@@ -296,19 +296,19 @@ final class ManualRelayModel {
     private func confirmTermination(of manual: ManualRelayModel) async -> Bool {
         if manual.inspectionFailed {
             let alert = NSAlert()
-            alert.messageText = "Quit without disconnecting External Proxy?"
-            alert.informativeText = manual.error ?? "Proxyman may still point to the relay."
-            alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Quit Anyway")
+            alert.messageText = String(localized: "Quit without disconnecting External Proxy?")
+            alert.informativeText = manual.error ?? String(localized: "Proxyman may still point to the relay.")
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Quit Anyway"))
             return alert.runModal() == .alertSecondButtonReturn
         }
         guard manual.needsCleanup else { return true }
         let alert = NSAlert()
-        alert.messageText = "Turn off External Proxy and quit?"
-        alert.informativeText = "Proxyman can’t reach the manual relay after ProxyRelay quits."
-        alert.addButton(withTitle: "Turn Off and Quit")
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "I Already Disconnected")
+        alert.messageText = String(localized: "Turn off External Proxy and quit?")
+        alert.informativeText = String(localized: "Proxyman can’t reach the manual relay after ProxyRelay quits.")
+        alert.addButton(withTitle: String(localized: "Turn Off and Quit"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "I Already Disconnected"))
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             await manual.stop()
@@ -327,10 +327,10 @@ final class ManualRelayModel {
 extension MacProxyStatus.Route {
     var title: String {
         switch self {
-        case .inactive: "Off"
-        case .paused: "Paused"
+        case .inactive: String(localized: "Off")
+        case .paused: String(localized: "Paused")
         case .proxyRelay: "127.0.0.1:\(IPv4Proxy.port.rawValue)"
-        case .conflict: "Other configuration"
+        case .conflict: String(localized: "Other configuration")
         }
     }
 }
@@ -353,7 +353,13 @@ extension MacProxyStatus.Route {
         return model.snapshot?.proxymanRunning == true ? model.snapshot?.port : nil
     }
 
+    private var systemProxyStatus: String {
+        guard let enabled = model.snapshot?.systemProxy else { return String(localized: "Unknown") }
+        return enabled ? String(localized: "On") : String(localized: "Off")
+    }
+
     public var body: some View {
+        let setupTitle: LocalizedStringKey = registered ? "Update the automatic relay?" : "Set up the automatic relay?"
         Form {
             Section {
                 LabeledContent("IPv4 Relay") {
@@ -365,7 +371,7 @@ extension MacProxyStatus.Route {
                     }
                 }
                 .accessibilityValue(model.title)
-                LabeledContent("Mac System Proxy", value: model.snapshot?.systemProxy.map { $0 ? "On" : "Off" } ?? "Unknown")
+                LabeledContent("Mac System Proxy", value: systemProxyStatus)
                 Toggle("Relay automatically with Proxyman", isOn: Binding(
                     get: { registered },
                     set: { enabled in
@@ -422,9 +428,11 @@ extension MacProxyStatus.Route {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
-        .confirmationDialog(registered ? "Update the automatic relay?" : "Set up the automatic relay?", isPresented: $confirmSetup) {
-            Button(registered ? "Update Relay" : "Set Up Relay") { Task { await model.perform(.setup) } }
-            Button(registered ? "Enable MCP and Update" : "Enable MCP and Set Up") { Task { await model.perform(.setup, enableMCP: true) } }
+        .confirmationDialog(setupTitle, isPresented: $confirmSetup) {
+            let setup: LocalizedStringKey = registered ? "Update Relay" : "Set Up Relay"
+            let enableMCP: LocalizedStringKey = registered ? "Enable MCP and Update" : "Enable MCP and Set Up"
+            Button(setup) { Task { await model.perform(.setup) } }
+            Button(enableMCP) { Task { await model.perform(.setup, enableMCP: true) } }
         } message: {
             Text("Setup turns off Proxyman’s system proxy and launch override, routes External Proxy through the relay, and keeps the relay installed after you quit. If you enable the MCP server, it stays on until you turn it off in Proxyman.")
         }
@@ -455,10 +463,12 @@ private struct ManualRelay: View {
                 Button("Start Relay") { model.start() }
             }
             if model.canApply {
-                Button(model.needsCleanup ? "Reapply…" : "Apply to Proxyman…") { confirmSettings = true }
+                let apply: LocalizedStringKey = model.needsCleanup ? "Reapply…" : "Apply to Proxyman…"
+                Button(apply) { confirmSettings = true }
             }
             if model.inUse {
-                Button(model.needsCleanup ? "Disconnect and Stop" : "Stop Relay") {
+                let stop: LocalizedStringKey = model.needsCleanup ? "Disconnect and Stop" : "Stop Relay"
+                Button(stop) {
                     Task { await model.stop() }
                 }
             }
@@ -469,7 +479,9 @@ private struct ManualRelay: View {
             Text("Proxyman will use SOCKS5 at 127.0.0.1:\(String(IPv4Proxy.port.rawValue)). Stopping this relay turns off External Proxy.")
         }
         if model.needsCleanup || model.inspectionFailed {
-            Button(model.inspectionFailed ? "Stop Without Disconnecting" : "I Already Disconnected — Stop Relay") {
+            let stop: LocalizedStringKey = model.inspectionFailed
+                ? "Stop Without Disconnecting" : "I Already Disconnected — Stop Relay"
+            Button(stop) {
                 Task { await model.stop(manuallyRestored: true) }
             }
         }

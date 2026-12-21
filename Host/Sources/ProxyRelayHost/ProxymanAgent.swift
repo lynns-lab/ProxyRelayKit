@@ -11,7 +11,7 @@ enum ProxymanAgent {
         var code: SecStaticCode?
         let status = SecStaticCodeCreateWithPath(url as CFURL, [], &code)
         guard status == errSecSuccess, let code else {
-            throw RelayError(message: "Could not read the Proxyman signature (\(status)).")
+            throw RelayError(localized: "Could not read the Proxyman signature (\(String(status))).")
         }
         let requirement = try OnDiskCodeRequirement.allOf {
             TeamIdentifier("3X57WP8E8V")
@@ -20,7 +20,7 @@ enum ProxymanAgent {
         }
         let result = SecStaticCodeCheckValidityWithOnDiskRequirement(code: code, flags: [], requirement: requirement)
         guard result.signatureIsValid && result.requirementMatched else {
-            throw RelayError(message: "Could not verify the Proxyman signature (\(result.failureReason)).")
+            throw RelayError(localized: "Could not verify the Proxyman signature (\(String(result.failureReason))).")
         }
     }
 
@@ -78,7 +78,7 @@ enum ProxymanAgent {
                 let failure = errno
                 close(directory)
                 if failure == EWOULDBLOCK {
-                    throw RelayError(message: "Another process is configuring the relay. Try again when it finishes.")
+                    throw RelayError(localized: "Another process is configuring the relay. Try again when it finishes.")
                 }
                 throw NSError(domain: NSPOSIXErrorDomain, code: Int(failure))
             }
@@ -148,14 +148,14 @@ enum ProxymanAgent {
                         try start()
                     }
                 } catch {
-                    throw RelayError(message: "\(failure.localizedDescription) Could not restore the previous relay. \(error.localizedDescription)")
+                    throw RelayError(localized: "\(failure.localizedDescription) Could not restore the previous relay. \(error.localizedDescription)")
                 }
                 throw failure
             }
             if backedUp {
                 do { try removeIfPresent(backup) }
                 catch {
-                    throw RelayError(message: "The relay settings changed, but the previous copy remains at \(backup.path). \(error.localizedDescription)")
+                    throw RelayError(localized: "The relay settings changed, but the previous copy remains at \(backup.path). \(error.localizedDescription)")
                 }
             }
         }
@@ -198,7 +198,7 @@ enum ProxymanAgent {
 
         private func checkForOtherPublisher() throws {
             guard try RelaySettings.current(at: settingsURL) == nil else {
-                throw RelayError(message: "A separate listener is still publishing proxy settings.")
+                throw RelayError(localized: "A separate listener is still publishing proxy settings.")
             }
         }
 
@@ -215,18 +215,18 @@ enum ProxymanAgent {
         func isLoaded() throws -> Bool {
             let service = try runner.run("/bin/launchctl", ["print", "\(domain)/\(label)"])
             if service.exitCode == 113 { return false } // launchctl: service not found
-            try service.requireSuccess("Could not check the relay registration.")
+            try service.requireSuccess(String(localized: "Could not check the relay registration."))
             return true
         }
 
         private func stop() throws {
             try runner.run("/bin/launchctl", ["bootout", "--wait", "\(domain)/\(label)"])
-                .requireSuccess("Could not stop the relay.")
+                .requireSuccess(String(localized: "Could not stop the relay."))
         }
 
         private func start() throws {
             try runner.run("/bin/launchctl", ["bootstrap", domain, plist.path])
-                .requireSuccess("Could not register the relay.")
+                .requireSuccess(String(localized: "Could not register the relay."))
         }
 
         private func contents(of url: URL) throws -> Data? {
@@ -259,12 +259,12 @@ enum ProxymanAgent {
 
         init?(status: [String: Any]) throws {
             guard let listening = status["proxyListening"] as? Bool else {
-                throw RelayError(message: "Could not read Proxyman's listener status.")
+                throw RelayError(localized: "Could not read Proxyman's listener status.")
             }
             guard listening else { return nil }
             guard let port = status["livePort"] as? UInt16, port > 0,
                   let local = status["listenOnLocalhostOnly"] as? Bool else {
-                throw RelayError(message: "Could not read Proxyman's live proxy address.")
+                throw RelayError(localized: "Could not read Proxyman's live proxy address.")
             }
             self.port = port
             localhostOnly = local
@@ -273,7 +273,7 @@ enum ProxymanAgent {
 
         func forDevices() throws -> Self {
             guard !localhostOnly else {
-                throw RelayError(message: "Proxyman only accepts local connections. Allow connections from devices in Proxyman's proxy settings.")
+                throw RelayError(localized: "Proxyman only accepts local connections. Allow connections from devices in Proxyman's proxy settings.")
             }
             return self
         }
@@ -416,7 +416,7 @@ enum ProxymanAgent {
 
     static func tool(named name: String, in app: URL) throws -> URL {
         guard let url = Bundle(url: app)?.url(forAuxiliaryExecutable: name) else {
-            throw RelayError(message: "This copy of Proxyman does not include \(name).")
+            throw RelayError(localized: "This copy of Proxyman does not include \(name).")
         }
         return url
     }
@@ -427,7 +427,7 @@ enum ProxymanAgent {
         let bridge = try ProxymanBridge(app: runningApp)
         defer { bridge.close() }
         guard let host = try ProxyHost(status: bridge.call("get_proxy_status")) else {
-            throw RelayError(message: "Proxyman is not listening. Check the proxy port in Proxyman.")
+            throw RelayError(localized: "Proxyman is not listening. Check the proxy port in Proxyman.")
         }
         return try host.forDevices()
     }
@@ -440,7 +440,7 @@ enum ProxymanAgent {
               let end = pem[begin.upperBound...].range(of: "-----END CERTIFICATE-----"),
               let der = Data(base64Encoded: pem[begin.upperBound..<end.lowerBound].filter { !$0.isWhitespace }),
               SecCertificateCreateWithData(nil, der as CFData) != nil else {
-            throw RelayError(message: "Could not read Proxyman's public CA certificate.")
+            throw RelayError(localized: "Could not read Proxyman's public CA certificate.")
         }
         return RelaySettings(port: port, certificate: der)
     }
@@ -466,7 +466,7 @@ extension ProxymanAgent {
         } catch {
             let failure = error
             do { try removeIfPresent(staging) }
-            catch { throw RelayError(message: "\(failure.localizedDescription) Could not remove the temporary file. \(error.localizedDescription)") }
+            catch { throw RelayError(localized: "\(failure.localizedDescription) Could not remove the temporary file. \(error.localizedDescription)") }
             throw failure
         }
     }
