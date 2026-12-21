@@ -29,7 +29,11 @@ jobs:
           persist-credentials: false
 
       - name: Build for macOS
-        run: swift build --build-system swiftbuild --configuration release
+        run: swift build --package-path Host --build-system swiftbuild --configuration release
+
+      - name: Test the Mac relay and CLI without Proxyman
+        working-directory: Host
+        run: xcodebuild test -scheme ProxyRelayHost-Package -destination 'platform=macOS'
 
       - name: Run package tests without Proxyman
         run: xcodebuild test -scheme ProxyRelayKit -destination 'platform=macOS'

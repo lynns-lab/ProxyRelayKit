@@ -1,0 +1,54 @@
+# Using the command line
+
+Run these commands from the repository root on macOS 27 or later with Xcode 27
+or later. You need Proxyman for Mac with its bundled CLI and MCP server.
+
+```sh
+swift run --package-path Host proxyrelay status --json
+swift run --package-path Host proxyrelay setup
+swift run --package-path Host proxyrelay devices
+```
+
+If Proxyman's MCP server is off, turn it on in Proxyman or run `setup` with
+`--enable-mcp`. This keeps the server enabled after teardown.
+
+## What setup changes
+
+Setup opens Proxyman if needed. It turns off Proxyman's system proxy and the
+option to override the system proxy at launch. It registers a per-user launch
+agent and points Proxyman's External Proxy at its SOCKS5 listener on
+`127.0.0.1:19080`. The listener connects to IPv4 destinations over TCP. It
+can't reach IPv6-only destinations or forward UDP.
+
+The agent reserves the loopback port until teardown. While Proxyman runs,
+the agent accepts connections and publishes the HTTP proxy port and public
+CA certificate to the SDK. It doesn't install certificates. Run setup again
+after upgrading ProxyRelay or changing Proxyman's port or certificate.
+
+If another process owns the relay port or Proxyman has a conflicting External
+Proxy configuration, resolve the conflict before running setup again.
+
+## Inspect the connection
+
+Use `status --json` to check the `ready` field. A successful status command
+means the check completed. The relay may still be waiting for Proxyman.
+
+Use `devices` to find the Mac address and Proxyman port to enter on an iPhone
+or iPad. The wired address is available when Xcode has a connection to the
+device. Both commands leave the settings unchanged.
+
+All four commands accept `--json` as the last argument. Errors go to standard
+error with a nonzero exit status. If only one address lookup fails, `devices`
+still prints the available results on standard output.
+
+## Remove the relay
+
+Keep Proxyman open and run the following command.
+
+```sh
+swift run --package-path Host proxyrelay teardown
+```
+
+Teardown disables the relay's External Proxy route and removes the launch
+agent. The system proxy and launch override stay off. Restore your previous
+preferences in Proxyman and remove any manual proxy on your device.
