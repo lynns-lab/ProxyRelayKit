@@ -1,11 +1,19 @@
 @_spi(AppBootstrap) import ProxyRelayHost
 import SwiftUI
 
-private enum Pane: String, CaseIterable, Identifiable {
-    case proxyman = "Proxyman"
-    case devices = "Devices"
+private enum Pane: CaseIterable, Identifiable {
+    case proxyman
+    case devices
 
     var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .proxyman: "Proxyman"
+        case .devices: "Devices"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .proxyman: "network"
@@ -22,7 +30,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $selection) {
                 ForEach(Pane.allCases) { pane in
-                    Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
+                    Label(pane.title, systemImage: pane.symbol).tag(pane)
                 }
                 Section {
                     Link(destination: URL(string: "https://github.com/lynns-lab/ProxyRelayKit/blob/main/Documentation/Setup.md")!) {
@@ -43,7 +51,7 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle((selection ?? .proxyman).rawValue)
+            .navigationTitle((selection ?? .proxyman).title)
         }
         .frame(minWidth: 630, minHeight: 360)
     }

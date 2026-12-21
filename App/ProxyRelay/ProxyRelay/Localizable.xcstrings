@@ -1,0 +1,1700 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ (exit %d): %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（終了コード %d）%@"
+          }
+        }
+      }
+    },
+    "%@ Changes applied: %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 次の変更は適用済みです（%@）。"
+          }
+        }
+      }
+    },
+    "%@ Could not recheck External Proxy. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 外部プロキシの設定を再確認できませんでした。%@"
+          }
+        }
+      }
+    },
+    "%@ Could not remove the temporary file. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 一時ファイルを削除できませんでした。%@"
+          }
+        }
+      }
+    },
+    "%@ Could not restore the previous relay. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 以前の中継を復元できませんでした。%@"
+          }
+        }
+      }
+    },
+    "%@ The MCP server is still enabled." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ MCP サーバは引き続き有効です。"
+          }
+        }
+      }
+    },
+    "1. Settings → Wi-Fi" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 設定 → Wi-Fi"
+          }
+        }
+      }
+    },
+    "2. Configure Proxy" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. プロキシを構成"
+          }
+        }
+      }
+    },
+    "3. Manual" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 手動"
+          }
+        }
+      }
+    },
+    "A different External Proxy configuration is in use. Resolve the conflict before removing the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の外部プロキシ設定が使われています。中継を削除する前に、設定の競合を解消してください。"
+          }
+        }
+      }
+    },
+    "A separate listener is still publishing proxy settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のプロセスが引き続きプロキシ設定を配信しています。"
+          }
+        }
+      }
+    },
+    "Another External Proxy configuration is in use. Review it in Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の外部プロキシ設定が使われています。Proxyman で設定を確認してください。"
+          }
+        }
+      }
+    },
+    "Another process is configuring the relay. Try again when it finishes." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のプロセスが中継を設定しています。完了してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の SOCKS 設定で中継用のポートが使われています。中継を停止する前に Proxyman で接続を解除してください。"
+          }
+        }
+      }
+    },
+    "Apply to Proxyman…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman に適用…"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Cannot capture command diagnostics" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドの診断情報を取得できませんでした。"
+          }
+        }
+      }
+    },
+    "Cannot create temporary command output file" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドの出力を保存する一時ファイルを作成できませんでした。"
+          }
+        }
+      }
+    },
+    "Change Proxyman’s External Proxy?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の外部プロキシ設定を変更しますか？"
+          }
+        }
+      }
+    },
+    "Check External Proxy before stopping. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止する前に外部プロキシの設定を確認してください。%@"
+          }
+        }
+      }
+    },
+    "Check the SOCKS settings in Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の SOCKS 設定を確認してください。"
+          }
+        }
+      }
+    },
+    "Checking" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認中"
+          }
+        }
+      }
+    },
+    "Checking devices" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスを確認中"
+          }
+        }
+      }
+    },
+    "Checking Proxyman" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman を確認中"
+          }
+        }
+      }
+    },
+    "Click to enlarge" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックして拡大"
+          }
+        }
+      }
+    },
+    "Connected USB Devices" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USB 接続中のデバイス"
+          }
+        }
+      }
+    },
+    "Copy %@ to %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を %@ にコピー"
+          }
+        }
+      }
+    },
+    "Could not check the relay registration." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の登録状況を確認できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not confirm that External Proxy is off. The relay is still installed." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシがオフになったことを確認できませんでした。中継はインストールされたままです。"
+          }
+        }
+      }
+    },
+    "Could not confirm that the Mac system proxy and Proxyman’s launch override are off." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のシステムプロキシと、Proxyman の起動時にシステムプロキシを上書きする設定がオフになったことを確認できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not confirm that the Mac system proxy is off." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のシステムプロキシがオフになったことを確認できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not confirm the External Proxy change. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシの設定変更を確認できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Could not copy to the device. Check your Xcode command line tools or enter the value manually." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスにコピーできませんでした。Xcode のコマンドラインツールの設定を確認するか、値を手入力してください。"
+          }
+        }
+      }
+    },
+    "Could not copy to the Mac clipboard." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のクリップボードにコピーできませんでした。"
+          }
+        }
+      }
+    },
+    "Could not enable the Proxyman MCP server." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の MCP サーバを有効にできませんでした。"
+          }
+        }
+      }
+    },
+    "Could not list devices. Select Xcode in Settings → Locations → Command Line Tools and try again." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスの一覧を取得できませんでした。Xcode の「Settings」→「Locations」→「Command Line Tools」で Xcode を選び、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Could not open External Proxy settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシ設定を開けませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read Proxyman's listener status." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の待ち受け状態を取得できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read Proxyman's live proxy address." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman が使用中のプロキシアドレスを取得できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read Proxyman's public CA certificate." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の公開 CA 証明書を読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read the External Proxy settings from Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman から外部プロキシ設定を取得できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read the proxy settings from Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman からプロキシ設定を取得できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not read the Proxyman signature (%d)." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の署名を読み込めませんでした（%d）。"
+          }
+        }
+      }
+    },
+    "Could not register the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を登録できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not stop the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を停止できませんでした。"
+          }
+        }
+      }
+    },
+    "Could not turn the Mac system proxy back off." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のシステムプロキシをオフに戻せませんでした。"
+          }
+        }
+      }
+    },
+    "Could not verify the connection. Run proxyrelay status --json to check the settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を確認できませんでした。proxyrelay status --json を実行して設定を確認してください。"
+          }
+        }
+      }
+    },
+    "Could not verify the Proxyman signature (%d)." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の署名を検証できませんでした（%d）。"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "Disconnect and Stop" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシをオフにして停止"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Enable MCP and Set Up" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP を有効にして設定"
+          }
+        }
+      }
+    },
+    "Enable MCP and Update" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP を有効にして更新"
+          }
+        }
+      }
+    },
+    "Enable SOCKS" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SOCKS を有効にする"
+          }
+        }
+      }
+    },
+    "Endpoints" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先"
+          }
+        }
+      }
+    },
+    "Enlarge %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の画像を拡大"
+          }
+        }
+      }
+    },
+    "External Proxy" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシ"
+          }
+        }
+      }
+    },
+    "External Proxy changed while checking the relay. Review the settings and try again." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の確認中に外部プロキシ設定が変更されました。設定を確認して、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "External Proxy Conflict" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシの設定が競合しています"
+          }
+        }
+      }
+    },
+    "External Proxy…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシ設定…"
+          }
+        }
+      }
+    },
+    "I Already Disconnected" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動で解除済み"
+          }
+        }
+      }
+    },
+    "I Already Disconnected — Stop Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動で解除したので中継だけ停止"
+          }
+        }
+      }
+    },
+    "If your device can’t reach the Mac over Wi-Fi, connect it by USB and use the address shown here. Copy buttons in this section send values to the device." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi で Mac に接続できない場合は USB でつなぎ、ここに表示されるアドレスを使います。コピー先は接続したデバイスです。"
+          }
+        }
+      }
+    },
+    "IPv4 Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IPv4 中継"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待ち受け中"
+          }
+        }
+      }
+    },
+    "Listening · Total connections: %lld" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待ち受け中（累計 %lld 接続）"
+          }
+        }
+      }
+    },
+    "Lost the connection to Proxyman. Check the MCP server settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman との接続が切れました。MCP サーバの設定を確認してください。"
+          }
+        }
+      }
+    },
+    "Mac System Proxy" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のシステムプロキシ"
+          }
+        }
+      }
+    },
+    "Manual Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動中継"
+          }
+        }
+      }
+    },
+    "No devices connected." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中のデバイスはありません。"
+          }
+        }
+      }
+    },
+    "Not Ready" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備ができていません"
+          }
+        }
+      }
+    },
+    "Note the old settings, enter the server and port, then tap Save." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元の設定を控え、サーバとポートを入力して保存します。"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        }
+      }
+    },
+    "On" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン"
+          }
+        }
+      }
+    },
+    "Open External Proxy…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシ設定を開く…"
+          }
+        }
+      }
+    },
+    "Open Proxyman and refresh to see its address and port." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman を起動してから更新すると、アドレスとポートが表示されます。"
+          }
+        }
+      }
+    },
+    "Open Proxyman and try again." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman を起動して、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Open Proxyman before removing the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を削除する前に Proxyman を起動してください。"
+          }
+        }
+      }
+    },
+    "Open Proxyman to check its saved External Proxy settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの外部プロキシ設定を確認するには、Proxyman を起動してください。"
+          }
+        }
+      }
+    },
+    "Open the setup guide on GitHub" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub で設定ガイドを開く"
+          }
+        }
+      }
+    },
+    "Other configuration" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の設定を使用中"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中"
+          }
+        }
+      }
+    },
+    "Port" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート"
+          }
+        }
+      }
+    },
+    "Port %@ is in use. Stop the other listener and try again." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート %@ は使用中です。使用中のプロセスを停止して、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Proxyman" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman"
+          }
+        }
+      }
+    },
+    "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman には別の外部プロキシ設定があります。中継を設定する前に、設定の競合を解消してください。"
+          }
+        }
+      }
+    },
+    "Proxyman can’t reach the manual relay after ProxyRelay quits." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ProxyRelay を終了すると、Proxyman から手動中継に接続できなくなります。"
+          }
+        }
+      }
+    },
+    "Proxyman could not run %@. Check that Proxyman is running and its MCP server is enabled." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman で %@ を実行できませんでした。Proxyman が起動していて、MCP サーバが有効になっていることを確認してください。"
+          }
+        }
+      }
+    },
+    "Proxyman is not installed." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman がインストールされていません。"
+          }
+        }
+      }
+    },
+    "Proxyman is not listening. Check the proxy port in Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman が接続を待ち受けていません。Proxyman のプロキシポートを確認してください。"
+          }
+        }
+      }
+    },
+    "Proxyman is using this relay. Disconnect it before stopping." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman がこの中継を使用しています。停止する前に接続を解除してください。"
+          }
+        }
+      }
+    },
+    "Proxyman may still point to the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の接続先がまだこの中継に設定されている可能性があります。"
+          }
+        }
+      }
+    },
+    "Proxyman only accepts local connections. Allow connections from devices in Proxyman's proxy settings." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman がこの Mac からの接続だけを受け付けています。Proxyman のプロキシ設定でデバイスからの接続を許可してください。"
+          }
+        }
+      }
+    },
+    "Proxyman or the relay is not listening." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman または中継が接続を待ち受けていません。"
+          }
+        }
+      }
+    },
+    "Proxyman returned an unsupported MCP protocol version." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman が返した MCP プロトコルのバージョンには対応していません。"
+          }
+        }
+      }
+    },
+    "Proxyman will use SOCKS5 at 127.0.0.1:%@. Stopping this relay turns off External Proxy." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の SOCKS5 接続先を 127.0.0.1:%@ に設定します。この中継を停止すると、外部プロキシがオフになります。"
+          }
+        }
+      }
+    },
+    "ProxyRelay" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ProxyRelay"
+          }
+        }
+      }
+    },
+    "Quit Anyway" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのまま終了"
+          }
+        }
+      }
+    },
+    "Quit without disconnecting External Proxy?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシの接続を解除せずに終了しますか？"
+          }
+        }
+      }
+    },
+    "Reapply…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再適用…"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
+    "Reinstall Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の再インストールが必要です"
+          }
+        }
+      }
+    },
+    "Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継"
+          }
+        }
+      }
+    },
+    "Relay automatically with Proxyman" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman と連動して自動で中継"
+          }
+        }
+      }
+    },
+    "Relay startup timed out. Check %@." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の起動がタイムアウトしました。%@ を確認してください。"
+          }
+        }
+      }
+    },
+    "Remove Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を削除"
+          }
+        }
+      }
+    },
+    "Remove Relay…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を削除…"
+          }
+        }
+      }
+    },
+    "Remove the automatic relay?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動中継を削除しますか？"
+          }
+        }
+      }
+    },
+    "Removing" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除中"
+          }
+        }
+      }
+    },
+    "Restore the device’s previous proxy settings when you finish." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認が終わったら、デバイスのプロキシ設定を元に戻してください。"
+          }
+        }
+      }
+    },
+    "Scroll down and tap Configure Proxy." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下にスクロールし、「プロキシを構成」を開きます。"
+          }
+        }
+      }
+    },
+    "Select the device in Xcode, then refresh." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode でデバイスを選択してから更新してください。"
+          }
+        }
+      }
+    },
+    "Server" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバ"
+          }
+        }
+      }
+    },
+    "Set Up Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を設定"
+          }
+        }
+      }
+    },
+    "Set up the automatic relay?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動中継を設定しますか？"
+          }
+        }
+      }
+    },
+    "Set Up the Wi-Fi Proxy" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi プロキシの設定"
+          }
+        }
+      }
+    },
+    "Setting Up" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定中"
+          }
+        }
+      }
+    },
+    "Setup Guide" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定ガイド"
+          }
+        }
+      }
+    },
+    "Setup turns off Proxyman’s system proxy and launch override, routes External Proxy through the relay, and keeps the relay installed after you quit. If you enable the MCP server, it stays on until you turn it off in Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman によるシステムプロキシの設定と起動時の上書きをオフにし、外部プロキシの接続先をこの中継に設定します。ProxyRelay を終了しても中継は残ります。MCP サーバを有効にすると、Proxyman でオフにするまで有効なままになります。"
+          }
+        }
+      }
+    },
+    "Show Log" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログを表示"
+          }
+        }
+      }
+    },
+    "SOCKS5" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SOCKS5"
+          }
+        }
+      }
+    },
+    "Start Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を開始"
+          }
+        }
+      }
+    },
+    "Starting" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起動中"
+          }
+        }
+      }
+    },
+    "Stop Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を停止"
+          }
+        }
+      }
+    },
+    "Stop Without Disconnecting" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を解除せずに停止"
+          }
+        }
+      }
+    },
+    "Stopped" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中"
+          }
+        }
+      }
+    },
+    "Tap ⓘ next to your Wi-Fi network." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中の Wi-Fi の右にある ⓘ をタップします。"
+          }
+        }
+      }
+    },
+    "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定の変更をまだ確認できていません。Proxyman の接続後にもう一度試すか、手動で接続を解除したことを確認してください。"
+          }
+        }
+      }
+    },
+    "The Mac system proxy is on. Traffic from other apps may also pass through Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のシステムプロキシがオンです。ほかのアプリの通信も Proxyman を経由する場合があります。"
+          }
+        }
+      }
+    },
+    "The Proxyman MCP server could not handle %@." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の MCP サーバで %@ を処理できませんでした。"
+          }
+        }
+      }
+    },
+    "The relay settings changed, but the previous copy remains at %@. %@" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の設定は変更されましたが、以前のコピーが %@ に残っています。%@"
+          }
+        }
+      }
+    },
+    "This copy of Proxyman does not include %@." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Proxyman には %@ が含まれていません。"
+          }
+        }
+      }
+    },
+    "This disconnects Proxyman from the relay and removes its launch agent. This leaves the Mac system proxy unchanged." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman と中継の接続を解除し、中継の起動エージェントを削除します。Mac のシステムプロキシ設定は変わりません。"
+          }
+        }
+      }
+    },
+    "Turn Off and Quit" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフにして終了"
+          }
+        }
+      }
+    },
+    "Turn off External Proxy and quit?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部プロキシをオフにして終了しますか？"
+          }
+        }
+      }
+    },
+    "Unavailable" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得できません"
+          }
+        }
+      }
+    },
+    "Unknown" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不明"
+          }
+        }
+      }
+    },
+    "Update Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を更新"
+          }
+        }
+      }
+    },
+    "Update Relay…" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継を更新…"
+          }
+        }
+      }
+    },
+    "Update the automatic relay?" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動中継を更新しますか？"
+          }
+        }
+      }
+    },
+    "Waiting for Proxyman" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proxyman の起動待ち"
+          }
+        }
+      }
+    },
+    "Waiting for Relay" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の起動待ち"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

@@ -8,13 +8,19 @@ struct RelayError: Error, LocalizedError, Sendable {
     var errorDescription: String? { message }
 }
 
+extension RelayError {
+    init(localized message: LocalizedStringResource) {
+        self.init(message: String(localized: message))
+    }
+}
+
 struct CommandResult: Sendable {
     let exitCode: Int32
     let output: String
 
     func requireSuccess(_ operation: String) throws {
         guard exitCode == 0 else {
-            throw RelayError(message: "\(operation) (exit \(exitCode)): \(output)")
+            throw RelayError(localized: "\(operation) (exit \(exitCode)): \(output)")
         }
     }
 }
@@ -43,7 +49,7 @@ struct CommandRunner: CommandRunning {
         if timeout != nil {
             // An inherited pipe can stay open after the timed command exits. Snapshot
             // its output from an anonymous file without waiting on other processes.
-            guard let file = tmpfile() else { throw RelayError(message: "Cannot create temporary command output file") }
+            guard let file = tmpfile() else { throw RelayError(localized: "Cannot create temporary command output file") }
             temporary = file
             capture = FileHandle(fileDescriptor: fileno(file), closeOnDealloc: false)
         } else {
@@ -61,7 +67,7 @@ struct CommandRunner: CommandRunning {
         var diagnostics: UnsafeMutablePointer<FILE>?
         defer { if let diagnostics { fclose(diagnostics) } }
         if separateStandardError {
-            guard let file = tmpfile() else { throw RelayError(message: "Cannot capture command diagnostics") }
+            guard let file = tmpfile() else { throw RelayError(localized: "Cannot capture command diagnostics") }
             diagnostics = file
             process.standardError = FileHandle(fileDescriptor: fileno(file), closeOnDealloc: false)
         } else {

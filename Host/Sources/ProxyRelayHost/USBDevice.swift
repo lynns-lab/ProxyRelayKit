@@ -24,7 +24,7 @@ struct USBDevice: Identifiable, Equatable, Sendable, Encodable {
         let result = try CommandRunner(separateStandardError: true).run("/usr/bin/xcrun", [
             "devicectl", "list", "devices", "--quiet", "--timeout", "10", "--json-output", "/dev/stdout"
         ])
-        let guidance = "Could not list devices. Select Xcode in Settings → Locations → Command Line Tools and try again."
+        let guidance = String(localized: "Could not list devices. Select Xcode in Settings → Locations → Command Line Tools and try again.")
         try result.requireSuccess(guidance)
         let addresses = try localAddresses()
         do {
@@ -109,6 +109,6 @@ struct USBDevice: Identifiable, Equatable, Sendable, Encodable {
         let result = try runner.run("/usr/bin/xcrun", [
             "devicectl", "device", "pasteboard", "copy", "--device", id, "--timeout", "10"
         ])
-        try result.requireSuccess("Could not copy to the device. Check your Xcode command line tools or enter the value manually.")
+        try result.requireSuccess(String(localized: "Could not copy to the device. Check your Xcode command line tools or enter the value manually."))
     }
 }
