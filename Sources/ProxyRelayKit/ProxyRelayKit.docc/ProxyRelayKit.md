@@ -4,7 +4,7 @@ Inspect traffic from an iOS Simulator app in Proxyman while your Mac stays conne
 
 ## Overview
 
-Add the ProxyRelayKit product to an app targeting iOS 27 or later. The package
+Add the ProxyRelayKit product to an app targeting iOS 17 or later. The package
 also builds on macOS 27 or later. Only iOS Simulator installs the proxy.
 
 Start the relay on your Mac and trust Proxyman's certificate in the simulator.

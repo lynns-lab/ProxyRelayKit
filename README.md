@@ -9,7 +9,7 @@ The SDK is in development. The Mac app is not available yet.
 
 ## Requirements
 
-The project targets macOS 27 or later and iOS 27 or later.
+The project targets macOS 27 or later and iOS 17 or later.
 
 ## Documentation
 
