@@ -686,7 +686,9 @@ struct RelayControllerTests {
         #expect(manual.error == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test"]) @MainActor
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        "localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test", "0.0.0.0", "::ffff:0.0.0.0"
+    ]) @MainActor
     func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) async throws {
         let manual = ManualRelayModel()
         manual.start(on: .any)

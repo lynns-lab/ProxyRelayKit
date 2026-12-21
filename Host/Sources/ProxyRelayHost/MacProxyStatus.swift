@@ -76,8 +76,12 @@ struct MacProxyStatus: Encodable {
         static func targetsManualRelay(_ external: [String: Any]) throws -> Bool {
             let settings = try read(external)
             guard let host = settings.conflictingSOCKSHost else { return settings.targetsRelay }
-            if let address = IPv4Address(host), address != .loopback { return false }
-            if let address = IPv6Address(host), !address.isIPv4Mapped || address.asIPv4 != .loopback { return false }
+            let ipv6 = IPv6Address(host)
+            if let ipv6, !ipv6.isIPv4Mapped { return false }
+            // macOS can connect an unspecified IPv4 destination to the loopback listener.
+            if let address = IPv4Address(host) ?? ipv6?.asIPv4, address != .loopback, address != .any {
+                return false
+            }
             throw RelayError(message: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
         }
     }
