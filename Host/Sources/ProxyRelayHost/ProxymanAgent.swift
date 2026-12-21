@@ -56,7 +56,7 @@ enum ProxymanAgent {
 
         @concurrent
         func setEnabled(_ enabled: Bool) async throws {
-            try await withLock { try update(enabled) }
+            try await withLock { try await update(enabled) }
         }
 
         func withLock<T>(_ operation: () async throws -> T) async throws -> T {
@@ -76,7 +76,7 @@ enum ProxymanAgent {
             return try await operation()
         }
 
-        func update(_ enabled: Bool) throws {
+        func update(_ enabled: Bool, verify: () async throws -> Void = {}) async throws {
             let previousJob = try contents(of: plist)
             let backup = folder.appending(component: UUID().uuidString)
             var backedUp = false
@@ -100,6 +100,9 @@ enum ProxymanAgent {
             var attemptedStart = false
             do {
                 if wasLoaded { try stop() }
+                guard try RelaySettings.current(at: settingsURL) == nil else {
+                    throw RelayError(message: "A separate listener is still publishing proxy settings.")
+                }
                 try removeIfPresent(settingsURL)
                 if rename(bundle.path, backup.path) == 0 {
                     backedUp = true
@@ -119,13 +122,13 @@ enum ProxymanAgent {
                 if enabled {
                     attemptedStart = true
                     try start()
+                    // launchctl can return before the replacement has opened its socket.
+                    try await verify()
                 }
             } catch {
                 let failure = error
                 do {
                     if replacing {
-                        // File operations cannot start the job. Only a failed bootstrap
-                        // may require stopping a replacement before restoring files.
                         if attemptedStart, try isLoaded() { try stop() }
                         try removeIfPresent(bundle)
                         if backedUp { try FileManager.default.moveItem(at: backup, to: bundle) }
@@ -148,10 +151,32 @@ enum ProxymanAgent {
             }
         }
 
-        func checkPortBeforeLaunch() throws {
-            if try !isLoaded() || RelaySettings.current(at: settingsURL) == nil {
-                try checkPort()
+        // A running listener holds the job file even between Proxyman sessions,
+        // when there is no active simulator settings file.
+        func claimListener() throws -> FileHandle {
+            let job = try FileHandle(forReadingFrom: plist)
+            guard flock(job.fileDescriptor, LOCK_EX | LOCK_NB) == 0 else {
+                throw POSIXError(.init(rawValue: errno) ?? .EIO)
             }
+            return job
+        }
+
+        func checkPortBeforeLaunch() throws {
+            if try isLoaded() {
+                do {
+                    let job = try FileHandle(forReadingFrom: plist)
+                    if flock(job.fileDescriptor, LOCK_SH | LOCK_NB) != 0 {
+                        if errno == EWOULDBLOCK { return }
+                        throw POSIXError(.init(rawValue: errno) ?? .EIO)
+                    }
+                } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {}
+            }
+            try checkPort()
+        }
+
+        func restart() throws {
+            try stop()
+            try start()
         }
 
         var hasCurrentBuild: Bool {
@@ -195,13 +220,33 @@ enum ProxymanAgent {
         let port: UInt16
     }
 
-    @MainActor
     static func follow() async throws {
+        let (ready, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                defer { signal.finish() }
+                try await IPv4Proxy.run(accepting: { runningApp != nil }) { event in
+                    if case .ready = event { signal.yield() }
+                }
+            }
+            group.addTask {
+                for await _ in ready {
+                    let claim = try registration.claimListener()
+                    defer { withExtendedLifetime(claim) {} }
+                    try await followProxyman()
+                }
+            }
+            defer { group.cancelAll() }
+            _ = try await group.next()
+        }
+    }
+
+    @MainActor
+    private static func followProxyman() async throws {
         let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let observation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial]) { _, _ in
             continuation.yield()
         }
-        // Recheck even without another workspace change if a launch was missed.
         let refresh = Task {
             while !Task.isCancelled {
                 try await Task.sleep(for: .seconds(5))
@@ -213,30 +258,29 @@ enum ProxymanAgent {
             refresh.cancel()
         }
         var currentApp: NSRunningApplication?
-        var relay: Task<Void, Never>?
+        var published: FileHandle?
+        defer { withExtendedLifetime(published) {} }
         for await _ in changes {
             if let currentApp, !currentApp.isTerminated { continue }
-            let app = NSWorkspace.shared.runningApplications.first {
+            // Releasing the lock expires discovery without unlinking a different publisher.
+            try published?.close()
+            published = nil
+            currentApp = nil
+            guard let app = NSWorkspace.shared.runningApplications.first(where: {
                 $0.bundleIdentifier == "com.proxyman.NSProxy" && $0.bundleURL != nil && !$0.isTerminated
-            }
-            guard app != nil || currentApp != nil else { continue }
-            relay?.cancel()
-            await relay?.value
-            currentApp = app
-            guard let bundle = app?.bundleURL else { continue }
-            relay = Task {
-                do {
-                    try await serve(proxyman: bundle)
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    // launchd retries after a startup race with the CLI or a busy port.
-                    FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
-                    exit(1)
-                }
+            }), let bundle = app.bundleURL else { continue }
+            do {
+                let port = try await proxyHost(in: bundle).port
+                let settings = try readSettings(port: port)
+                guard !app.isTerminated && !Task.isCancelled else { continue }
+                published = try publish(settings, at: settingsURL)
+                currentApp = app
+            } catch {
+                if Task.isCancelled { return }
+                // Keep the socket reserved while Proxyman finishes launching.
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
             }
         }
-        relay?.cancel()
-        await relay?.value
     }
 
     @concurrent
@@ -268,31 +312,6 @@ enum ProxymanAgent {
         let result = try await runCLI(in: proxyman, arguments: ["proxy-host"], timeout: .seconds(5))
         try result.requireSuccess("Could not read the Proxyman address.")
         return try JSONDecoder().decode(ProxyHost.self, from: Data(result.output.utf8))
-    }
-
-    @concurrent
-    private static func serve(proxyman: URL) async throws {
-        let port = try await proxyHost(in: proxyman).port
-        let settings = try readSettings(port: port)
-        try Task.checkCancellation()
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            let (ready, signal) = AsyncStream<Void>.makeStream()
-            group.addTask {
-                defer { signal.finish() }
-                try await IPv4Proxy.run { event in
-                    if case .ready = event { signal.yield() }
-                }
-            }
-            // Releasing the lock expires this publication. Only the listener that
-            // binds successfully may replace it, even if two agents start together.
-            var published: FileHandle?
-            defer { withExtendedLifetime(published) {} }
-            for await _ in ready {
-                try Task.checkCancellation()
-                published = try publish(settings, at: settingsURL)
-            }
-            try await group.waitForAll()
-        }
     }
 
     static func readSettings(port: UInt16) throws -> RelaySettings {

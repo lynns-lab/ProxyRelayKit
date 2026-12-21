@@ -77,6 +77,10 @@ struct MacProxyStatus: Encodable {
         registered && proxymanRunning && !certificateChanged && proxymanPort != nil && publishedProxymanPort == proxymanPort
     }
 
+    var needsRefresh: Bool {
+        certificateChanged || (publishedProxymanPort != nil && proxymanPort != nil && publishedProxymanPort != proxymanPort)
+    }
+
     private(set) var ready = false
 
     init(relay: RelaySnapshot, tools: ((String, [String: Any]) throws -> [String: Any])?) throws {
@@ -128,7 +132,7 @@ struct MacProxyStatus: Encodable {
         guard externalProxy != .conflict else {
             throw RelayError(message: "A different External Proxy configuration is in use. Resolve the conflict before removing the relay.")
         }
-        if usesRelay && publishedProxymanPort == nil { try registration.checkPort() }
+        if usesRelay && publishedProxymanPort == nil { try registration.checkPortBeforeLaunch() }
         return true
     }
 

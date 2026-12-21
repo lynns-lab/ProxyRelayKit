@@ -119,7 +119,7 @@ enum RelayController {
                         throw RelayError(message: "Could not confirm that External Proxy is off. The relay is still installed.")
                     }
                 }
-                try registration.update(false)
+                try await registration.update(false)
                 changes.append("LaunchAgent")
                 return try await read()
             }
@@ -131,27 +131,35 @@ enum RelayController {
             }
             if !changes.isEmpty { current = try await read() }
             let deadline = ContinuousClock.now + .seconds(15)
-            var installed = initial.registered && loaded && registration.hasCurrentBuild
-            var restarted = false
-            while true {
-                try current.checkSystemProxyOff()
-                let portChanged = current.publishedProxymanPort != nil && current.proxymanPort != nil
-                    && current.publishedProxymanPort != current.proxymanPort
-                if !installed || ((portChanged || current.certificateChanged) && !restarted) {
-                    try registration.update(true)
-                    restarted = installed
-                    installed = true
-                    rollbackRegistration = !initial.registered && !loaded
-                    if !changes.contains("LaunchAgent") { changes.append("LaunchAgent") }
-                } else if current.relayListening {
-                    break
-                } else {
-                    guard ContinuousClock.now < deadline else {
-                        throw RelayError(message: "Relay startup timed out. Check \(registration.logURL.path).")
-                    }
-                    try await Task.sleep(for: .milliseconds(250))
+            let installed = initial.registered && loaded && registration.hasCurrentBuild
+            func waitForChange() async throws -> MacProxyStatus {
+                guard ContinuousClock.now < deadline else {
+                    throw RelayError(message: "Relay startup timed out. Check \(registration.logURL.path).")
                 }
-                current = try await read()
+                try await Task.sleep(for: .milliseconds(250))
+                return try await read()
+            }
+            try current.checkSystemProxyOff()
+            while installed && !current.relayListening && !current.needsRefresh {
+                current = try await waitForChange()
+                try current.checkSystemProxyOff()
+            }
+            if !installed || current.needsRefresh {
+                try await registration.update(true) {
+                    current = try await read()
+                    var restarted = false
+                    while !current.relayListening {
+                        try current.checkSystemProxyOff()
+                        if current.needsRefresh && !restarted {
+                            try registration.restart()
+                            restarted = true
+                        }
+                        current = try await waitForChange()
+                    }
+                    try current.checkSystemProxyOff()
+                }
+                rollbackRegistration = !initial.registered && !loaded
+                changes.append("LaunchAgent")
             }
             if current.ready { return current }
             var writingRoute = false
@@ -185,7 +193,7 @@ enum RelayController {
             if rollbackRegistration {
                 let failure = error
                 do {
-                    try registration.update(false)
+                    try await registration.update(false)
                     changes.removeAll { $0 == "LaunchAgent" }
                 } catch {
                     throw RelayError(message: "\(failure.localizedDescription) Could not remove the new relay. \(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")

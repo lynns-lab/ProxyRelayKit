@@ -281,17 +281,19 @@ struct RelayControllerTests {
     }
 
     @Test
-    func loadedAgentOnlyOwnsThePortWhilePublishing() throws {
+    func listenerKeepsThePortClaimBetweenProxymanSessions() throws {
         let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: library) }
         let registration = ProxymanAgent.Registration(
             library: library, applicationSupport: library, runner: FailedRegistrationCommands(updating: true)
         ) { throw POSIXError(.EADDRINUSE) }
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
-        let settings = RelaySettings(port: 9090, certificate: Data([1]))
-        let writer = try ProxymanAgent.publish(settings, at: registration.settingsURL)
+        try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: registration.plist)
+        let claim = try registration.claimListener()
         try registration.checkPortBeforeLaunch()
-        try writer.close()
+        #expect(throws: POSIXError.self) { try registration.claimListener().close() }
+        try claim.close()
         #expect(throws: POSIXError(.EADDRINUSE)) { try registration.checkPortBeforeLaunch() }
     }
 
@@ -315,6 +317,41 @@ struct RelayControllerTests {
             #expect(registration.hasCurrentBuild)
         }
         #expect(commands.calls.withLock { $0.filter { $0 == "bootstrap" }.count } == 1)
+    }
+
+    @Test
+    func failedUpgradeRestoresThePreviousAgentAfterBootstrap() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: true, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        )
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let oldBuild = Data("old build".utf8)
+        try oldBuild.write(to: registration.bundle)
+        let ready = try proxyStatus(host: "127.0.0.1")
+        await #expect(throws: POSIXError(.EIO)) {
+            _ = try await RelayController.configureRelay(ready, registration: registration, removing: false,
+                read: { throw POSIXError(.EIO) }, write: { _, _ in Issue.record("Unexpected change") })
+        }
+        #expect(try Data(contentsOf: registration.bundle) == oldBuild)
+        #expect(commands.calls.withLock { $0.suffix(2) == ["bootout", "bootstrap"] })
+    }
+
+    @Test
+    func removalPreservesAnotherListenersPublication() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, runner: FailedRegistrationCommands(updating: false)
+        )
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let settings = RelaySettings(port: 9090, certificate: Data([1]))
+        let writer = try ProxymanAgent.publish(settings, at: registration.settingsURL)
+        await #expect(throws: RelayError.self) { try await registration.setEnabled(false) }
+        #expect(try RelaySettings.current(at: registration.settingsURL) == settings)
+        try writer.close()
     }
 
     @Test

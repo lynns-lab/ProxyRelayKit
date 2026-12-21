@@ -54,6 +54,7 @@ enum IPv4Proxy {
         on port: NWEndpoint.Port = port,
         handshakeTimeout: Duration = .seconds(5),
         halfCloseIdleTimeout: Duration = .seconds(300),
+        accepting: @escaping @Sendable () -> Bool = { true },
         report: @escaping @Sendable (Event) async -> Void
     ) async throws {
         let parameters = NWParametersBuilder.parameters { TCP() }
@@ -66,6 +67,7 @@ enum IPv4Proxy {
         }
         let connections = Mutex(0)
         try await listener.run { client in
+            guard accepting() else { return }
             do {
                 let admitted = connections.withLock { count in
                     guard count < 64 else { return false }
