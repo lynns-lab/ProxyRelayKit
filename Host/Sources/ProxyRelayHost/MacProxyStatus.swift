@@ -48,7 +48,7 @@ struct MacProxyStatus: Encodable {
             return settings
         }
 
-        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool) {
+        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool?) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
                   let bypass = external["bypass_host"] as? String,
@@ -66,18 +66,19 @@ struct MacProxyStatus: Encodable {
             let ours = host == "127.0.0.1" && relayPort
             if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
                 // A manually entered alias can use the listener without belonging to us.
-                return (.conflict, enabled && active && relayPort && pointsToLoopback(host))
+                return (.conflict, enabled && active && relayPort ? pointsToLoopback(host) : false)
             }
             if active && ours { return (enabled ? .proxyRelay : .paused, enabled) }
             return (.inactive, false)
         }
 
-        private static func pointsToLoopback(_ host: String) -> Bool {
+        private static func pointsToLoopback(_ host: String) -> Bool? {
             let name = host.lowercased()
             if name == "localhost" || name == "localhost." { return true }
             if let address = IPv4Address(host) { return address == .loopback }
-            guard let address = IPv6Address(host), address.isIPv4Mapped else { return false }
-            return address.asIPv4 == .loopback
+            if let address = IPv6Address(host) { return address.isIPv4Mapped && address.asIPv4 == .loopback }
+            // A custom hostname may resolve differently in Proxyman.
+            return nil
         }
     }
 

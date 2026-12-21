@@ -105,12 +105,13 @@ final class ManualRelayModel {
     var isListening: Bool { listeningPort != nil }
     private(set) var connectionCount = 0
     private(set) var isBusy = false
-    private enum RouteState { case unmanaged, unverified, pending, connected }
+    private enum RouteState { case unmanaged, unverified, enabling, connected, disabling }
     private var route = RouteState.unmanaged
-    var needsCleanup: Bool { route == .pending || route == .connected }
+    var needsCleanup: Bool { route == .enabling || route == .connected || route == .disabling }
     var inspectionFailed: Bool { route == .unverified }
-    var canApply: Bool { isListening && route != .pending && !isBusy }
+    var canApply: Bool { isListening && route != .enabling && route != .disabling && !isBusy }
     private(set) var error: String?
+    private(set) var connectionError: String?
 
     var isActive: Bool { task != nil }
     var inUse: Bool { isActive || needsCleanup || inspectionFailed }
@@ -120,6 +121,7 @@ final class ManualRelayModel {
     func start(on port: NWEndpoint.Port = IPv4Proxy.port) {
         guard !inUse, !isBusy else { return }
         connectionCount = 0
+        connectionError = nil
         error = nil
         task = Task { [weak self] in
             do {
@@ -127,7 +129,7 @@ final class ManualRelayModel {
                     await self?.apply(event)
                 }
             } catch {
-                if !Task.isCancelled { self?.error = error.localizedDescription }
+                if !Task.isCancelled { self?.connectionError = error.localizedDescription }
             }
             self?.listeningPort = nil
             self?.task = nil
@@ -139,7 +141,7 @@ final class ManualRelayModel {
         switch event {
         case .ready(let port): listeningPort = port
         case .connected: connectionCount += 1
-        case .failure(let message): error = message
+        case .failure(let message): connectionError = message
         }
     }
 
@@ -154,7 +156,7 @@ final class ManualRelayModel {
             route = .connected
             error = nil
         } catch {
-            if error is RelayController.UnconfirmedRoute { route = .pending }
+            if error is RelayController.UnconfirmedRoute { route = .enabling }
             self.error = error.localizedDescription
         }
     }
@@ -196,7 +198,7 @@ final class ManualRelayModel {
             do {
                 // An inactive route can precede a delayed enable. Keep listening
                 // until we see it or the user confirms a manual disconnection.
-                if route == .pending {
+                if route == .enabling {
                     guard try await targetsRelay() else {
                         error = "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually."
                         return
@@ -205,12 +207,14 @@ final class ManualRelayModel {
                 }
                 try await setRoute(false)
             } catch {
+                if error is RelayController.UnconfirmedRoute { route = .disabling }
                 self.error = error.localizedDescription
                 return
             }
         }
         route = .unmanaged
         error = nil
+        connectionError = nil
         task?.cancel()
         await task?.value
     }
@@ -423,6 +427,9 @@ private struct ManualRelay: View {
             }
         }
         if let error = model.error {
+            Text(error).foregroundStyle(.red).textSelection(.enabled)
+        }
+        if let error = model.connectionError {
             Text(error).foregroundStyle(.red).textSelection(.enabled)
         }
     }

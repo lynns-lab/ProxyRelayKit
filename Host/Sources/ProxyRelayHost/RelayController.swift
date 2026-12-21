@@ -114,7 +114,10 @@ enum RelayController {
         let bridge = try ProxymanBridge(app: app)
         defer { bridge.close() }
         let settings = try MacProxyStatus.Route.read(bridge.call("get_external_proxy"))
-        return settings.targetsRelay
+        guard let targetsRelay = settings.targetsRelay else {
+            throw RelayError(message: "Check whether the SOCKS hostname in Proxyman points to this Mac.")
+        }
+        return targetsRelay
     }
 
     @concurrent

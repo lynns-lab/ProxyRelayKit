@@ -626,6 +626,12 @@ struct RelayControllerTests {
         await manual.stop(targetsRelay: { host == "127.0.0.1" }, setRoute: setRoute)
         #expect(manual.needsCleanup)
         #expect(manual.error != nil)
+        await manual.enableExternalProxy { _ in Issue.record("Unconfirmed disable must finish first") }
+        let warning = try #require(manual.error)
+        let incomplete = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
+        try await incomplete.send(Data([5]), endOfStream: true)
+        while manual.connectionError == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(manual.error == warning)
         let client = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
         try await client.send(Data([5, 1, 0]))
         #expect(try await client.receive(exactly: 2).content == Data([5, 0]))
@@ -673,6 +679,7 @@ struct RelayControllerTests {
         #expect(status.externalProxy == .conflict)
         #expect(try proxyStatus(host: host, paused: true).targetsRelay == false)
         #expect(try proxyStatus(host: "192.0.2.1").targetsRelay == false)
+        #expect(try proxyStatus(host: "relay.test").targetsRelay == nil)
     }
 
     @Test
