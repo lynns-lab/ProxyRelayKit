@@ -105,7 +105,6 @@ enum RelayController {
     ) async throws -> MacProxyStatus {
         var current = initial
         var changes = [String]()
-        var rollbackRegistration = false
         do {
             if removing {
                 guard try current.shouldRemoveRelay(registration) else { return current }
@@ -135,7 +134,7 @@ enum RelayController {
             }
             if !changes.isEmpty { current = try await read() }
             let deadline = ContinuousClock.now + .seconds(15)
-            let installed = initial.registered && loaded && registration.hasCurrentBuild
+            let installed = try initial.registered && loaded && registration.isCurrent()
             func waitForChange() async throws -> MacProxyStatus {
                 guard ContinuousClock.now < deadline else {
                     throw RelayError(message: "Relay startup timed out. Check \(registration.logURL.path).")
@@ -144,11 +143,52 @@ enum RelayController {
                 return try await read()
             }
             try current.checkSystemProxyOff()
-            while installed && !current.relayListening && !current.needsRefresh {
+            if installed && !current.relayListening && !current.needsRefresh {
                 current = try await waitForChange()
                 try current.checkSystemProxyOff()
             }
-            if !installed || current.needsRefresh {
+            var pendingError: Error?
+            func finishSetup() async throws {
+                guard !current.ready else { return }
+                var attemptedWrite = false
+                do {
+                    try await current.configureRoute(read: read) { name, values in
+                        attemptedWrite = true
+                        try write(name, values)
+                        changes.append(name)
+                    }
+                } catch {
+                    guard attemptedWrite else { throw error }
+                    // A timed-out write can still reach Proxyman. Keep its destination
+                    // available unless we can confirm the route is disabled.
+                    if (error as? POSIXError)?.code == .ETIMEDOUT {
+                        pendingError = error
+                        return
+                    }
+                    let original = error
+                    do { current = try await read() }
+                    catch {
+                        pendingError = RelayError(message: "\(original.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
+                        return
+                    }
+                    if current.routeDisabled { throw original }
+                    pendingError = original
+                    return
+                }
+                do { current = try await read() }
+                catch {
+                    pendingError = error
+                    return
+                }
+                guard !current.ready else { return }
+                let failure = RelayError(message: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
+                if current.routeDisabled {
+                    changes.removeAll { $0 == "set_external_proxy" }
+                    throw failure
+                }
+                pendingError = failure
+            }
+            if !installed || !current.relayListening {
                 try await registration.update(true) {
                     current = try await read()
                     var restarted = false
@@ -161,58 +201,15 @@ enum RelayController {
                         current = try await waitForChange()
                     }
                     try current.checkSystemProxyOff()
+                    try await finishSetup()
                 }
-                rollbackRegistration = !loaded
                 changes.append("LaunchAgent")
+            } else {
+                try await finishSetup()
             }
-            if current.ready { return current }
-            var writingRoute = false
-            do {
-                try await current.configureRoute(read: read) { name, values in
-                    writingRoute = name == "set_external_proxy"
-                    try write(name, values)
-                    changes.append(name)
-                }
-            } catch {
-                // A timeout may occur before a pending write takes effect.
-                if rollbackRegistration && writingRoute {
-                    rollbackRegistration = false
-                    if (error as? POSIXError)?.code != .ETIMEDOUT {
-                        let failure = error
-                        do { rollbackRegistration = try await read().routeDisabled }
-                        catch {
-                            throw RelayError(message: "\(failure.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
-                        }
-                    }
-                }
-                throw error
-            }
-            // Keep a listener for an uncertain write, but undo a confirmed failure.
-            let newRegistration = rollbackRegistration
-            rollbackRegistration = false
-            let result = try await read()
-            guard result.ready else {
-                if result.routeDisabled {
-                    rollbackRegistration = newRegistration
-                    changes.removeAll { $0 == "set_external_proxy" }
-                }
-                throw RelayError(message: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
-            }
-            return result
+            if let pendingError { throw pendingError }
+            return current
         } catch {
-            if rollbackRegistration {
-                let failure = error
-                do {
-                    if initial.registered {
-                        try registration.stop()
-                    } else {
-                        try await registration.update(false)
-                    }
-                    changes.removeAll { $0 == "LaunchAgent" }
-                } catch {
-                    throw RelayError(message: "\(failure.localizedDescription) Could not remove the new relay. \(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")
-                }
-            }
             if changes.isEmpty { throw error }
             throw RelayError(message: "\(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")
         }

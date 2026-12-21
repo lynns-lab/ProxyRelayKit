@@ -190,8 +190,8 @@ enum ProxymanAgent {
             try start()
         }
 
-        var hasCurrentBuild: Bool {
-            guard let source else { return false }
+        func isCurrent() throws -> Bool {
+            guard let source, try contents(of: plist) == jobData(executable: installedExecutable()) else { return false }
             return FileManager.default.contentsEqual(atPath: source.path, andPath: bundle.path)
         }
 
@@ -202,7 +202,7 @@ enum ProxymanAgent {
             return true
         }
 
-        func stop() throws {
+        private func stop() throws {
             try runner.run("/bin/launchctl", ["bootout", "--wait", "\(domain)/\(label)"])
                 .requireSuccess("Could not stop the relay.")
         }
@@ -301,18 +301,37 @@ enum ProxymanAgent {
         }
         let listener = Listener()
         var publication = Publication(url: settingsURL)
+        var previousFailure: String?
+        var retryAt = ContinuousClock.now
+        var delay = 5
+        var previousApp: NSRunningApplication?
         for await _ in changes {
             let app = NSWorkspace.shared.runningApplications.first {
                 $0.bundleIdentifier == "com.proxyman.NSProxy" && $0.bundleURL != nil && !$0.isTerminated
             }
+            if previousApp != app {
+                previousApp = app
+                previousFailure = nil
+                delay = 5
+            } else if ContinuousClock.now < retryAt { continue }
             do {
                 let settings = try await listener.settings(in: app?.bundleURL)
                 try publication.refresh(app?.isTerminated == false ? settings : nil)
+                previousFailure = nil
+                retryAt = .now
+                delay = 5
             } catch {
                 if Task.isCancelled { return }
                 try publication.refresh(nil)
-                // Keep the socket reserved while Proxyman finishes launching.
-                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                // Keep the socket reserved if MCP is off, without repeatedly starting
+                // a bridge or filling the agent log on every workspace notification.
+                retryAt = .now + .seconds(delay)
+                delay = min(delay * 2, 60)
+                let message = error.localizedDescription
+                if previousFailure != message {
+                    FileHandle.standardError.write(Data((message + "\n").utf8))
+                    previousFailure = message
+                }
             }
         }
     }

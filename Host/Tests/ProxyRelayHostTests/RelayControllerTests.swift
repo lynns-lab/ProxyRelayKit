@@ -315,7 +315,11 @@ struct RelayControllerTests {
             try IPv4Proxy.checkAvailable(on: .any)
         }
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
-        if installed { try FileManager.default.copyItem(at: URL(filePath: "/bin/echo"), to: registration.bundle) }
+        if installed {
+            var installer = registration
+            installer.runner = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+            try await installer.setEnabled(true)
+        }
         let initial = try proxyStatus(publishedPort: installed ? 9091 : nil, registered: installed, listening: false)
         let stale = try proxyStatus(publishedPort: 9091)
         let ready = try proxyStatus(host: "127.0.0.1")
@@ -354,16 +358,25 @@ struct RelayControllerTests {
             library: library, applicationSupport: library, source: source, runner: commands
         )
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: certificateChanged ? source : URL(filePath: "/bin/ls"), to: registration.bundle)
+        var installer = registration
+        installer.runner = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+        installer.checkPort = { try IPv4Proxy.checkAvailable(on: .any) }
+        if !certificateChanged { installer.source = URL(filePath: "/bin/ls") }
+        try await installer.setEnabled(true)
         let initial = try proxyStatus(host: "127.0.0.1", certificateChanged: certificateChanged)
         let ready = try proxyStatus(host: "127.0.0.1")
         for status in [initial, ready] {
             let result = try await RelayController.configureRelay(status, registration: registration, removing: false,
                 read: { ready }, write: { name, _ in Issue.record("Unexpected change: \(name)") })
             #expect(result.ready)
-            #expect(registration.hasCurrentBuild)
+            #expect(try registration.isCurrent())
         }
         #expect(commands.calls.withLock { $0.filter { $0 == "bootstrap" }.count } == 1)
+        try Data("broken".utf8).write(to: registration.plist, options: .atomic)
+        #expect(try !registration.isCurrent())
+        _ = try await RelayController.configureRelay(ready, registration: registration, removing: false,
+            read: { ready }, write: { _, _ in Issue.record("Unexpected route change") })
+        #expect(try registration.isCurrent())
     }
 
     @Test
@@ -478,7 +491,9 @@ struct RelayControllerTests {
         ) {}
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("unloaded".utf8).write(to: registration.plist)
+        let original = Data("unloaded".utf8)
+        try original.write(to: registration.plist)
+        try Data("previous agent".utf8).write(to: registration.bundle)
         let initial = try proxyStatus(publishedPort: nil)
         let inactive = try proxyStatus()
         await #expect(throws: RelayError.self) {
@@ -486,7 +501,8 @@ struct RelayControllerTests {
                 read: { inactive }, write: { _, _ in throw RelayError(message: "Rejected") })
         }
         #expect(try !registration.isLoaded())
-        #expect(FileManager.default.fileExists(atPath: registration.plist.path))
+        #expect(try Data(contentsOf: registration.plist) == original)
+        #expect(try Data(contentsOf: registration.bundle) == Data("previous agent".utf8))
     }
 
     enum RouteFailure: CaseIterable { case rejected, timeout, unchanged }
