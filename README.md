@@ -32,6 +32,21 @@ swift build --configuration release
 xcodebuild build -scheme ProxyRelayKit -destination 'generic/platform=iOS Simulator'
 ```
 
+## Build the documentation
+
+Write comments and documentation in English. Document public APIs with
+`///` comments so DocC can include them in the reference. Keep the
+[module overview](Sources/ProxyRelayKit/ProxyRelayKit.docc/ProxyRelayKit.md)
+in sync with the API.
+
+```sh
+xcodebuild docbuild \
+  -scheme ProxyRelayKit \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath .build/docc \
+  OTHER_DOCC_FLAGS=--warnings-as-errors
+```
+
 ## License
 
 [MIT](LICENSE)

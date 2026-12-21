@@ -33,3 +33,11 @@ jobs:
 
       - name: Build for iOS Simulator
         run: xcodebuild build -scheme ProxyRelayKit -destination 'generic/platform=iOS Simulator'
+
+      - name: Build DocC documentation
+        run: |
+          xcodebuild docbuild \
+            -scheme ProxyRelayKit \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .build/docc \
+            OTHER_DOCC_FLAGS=--warnings-as-errors
