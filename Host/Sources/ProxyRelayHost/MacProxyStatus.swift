@@ -101,13 +101,12 @@ struct MacProxyStatus: Encodable {
         let proxy = try tools("get_proxy_status", [:])
         let key = "proxy.override_system_proxy_at_launch"
         let preferences = try tools("get_settings", ["keys": [key]])
-        guard let listening = proxy["proxyListening"] as? Bool,
-              let enabled = proxy["systemProxyEnabled"] as? Bool,
+        guard let enabled = proxy["systemProxyEnabled"] as? Bool,
               let settings = preferences["settings"] as? [[String: Any]],
               let auto = settings.first(where: { $0["key"] as? String == key })?["value"] as? Bool else {
             throw RelayError(message: "Could not read the proxy settings from Proxyman.")
         }
-        proxymanPort = listening ? (proxy["livePort"] as? UInt16) : nil
+        proxymanPort = try ProxymanAgent.ProxyHost(status: proxy)?.port
         proxymanSystemProxy = enabled
         overrideAtLaunch = auto
         externalProxy = try Route(external: tools("get_external_proxy", [:]))

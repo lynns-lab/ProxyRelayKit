@@ -162,7 +162,7 @@ enum RelayController {
                     }
                     try current.checkSystemProxyOff()
                 }
-                rollbackRegistration = !initial.registered && !loaded
+                rollbackRegistration = !loaded
                 changes.append("LaunchAgent")
             }
             if current.ready { return current }
@@ -203,7 +203,11 @@ enum RelayController {
             if rollbackRegistration {
                 let failure = error
                 do {
-                    try await registration.update(false)
+                    if initial.registered {
+                        try registration.stop()
+                    } else {
+                        try await registration.update(false)
+                    }
                     changes.removeAll { $0 == "LaunchAgent" }
                 } catch {
                     throw RelayError(message: "\(failure.localizedDescription) Could not remove the new relay. \(error.localizedDescription) Changes applied: \(changes.joined(separator: ", "))")

@@ -202,7 +202,7 @@ enum ProxymanAgent {
             return true
         }
 
-        private func stop() throws {
+        func stop() throws {
             try runner.run("/bin/launchctl", ["bootout", "--wait", "\(domain)/\(label)"])
                 .requireSuccess("Could not stop the relay.")
         }
@@ -235,9 +235,31 @@ enum ProxymanAgent {
         }
     }
 
-    struct ProxyHost: Decodable, Sendable {
+    struct ProxyHost: Sendable {
         let ip: String?
         let port: UInt16
+        let localhostOnly: Bool
+
+        init?(status: [String: Any]) throws {
+            guard let listening = status["proxyListening"] as? Bool else {
+                throw RelayError(message: "Could not read Proxyman's listener status.")
+            }
+            guard listening else { return nil }
+            guard let port = status["livePort"] as? UInt16, port > 0,
+                  let local = status["listenOnLocalhostOnly"] as? Bool else {
+                throw RelayError(message: "Could not read Proxyman's live proxy address.")
+            }
+            self.port = port
+            localhostOnly = local
+            ip = status["localIPAddress"] as? String
+        }
+
+        func forDevices() throws -> Self {
+            guard !localhostOnly else {
+                throw RelayError(message: "Proxyman only accepts local connections. Allow connections from devices in Proxyman's proxy settings.")
+            }
+            return self
+        }
     }
 
     static func follow() async throws {
@@ -277,51 +299,70 @@ enum ProxymanAgent {
             observation.invalidate()
             refresh.cancel()
         }
+        let listener = Listener()
         var publication = Publication(url: settingsURL)
         for await _ in changes {
             let app = NSWorkspace.shared.runningApplications.first {
                 $0.bundleIdentifier == "com.proxyman.NSProxy" && $0.bundleURL != nil && !$0.isTerminated
             }
             do {
-                try await publication.refresh(for: app) { application in
-                    guard let bundle = application.bundleURL else { return nil }
-                    let port = try await proxyHost(in: bundle).port
-                    guard !application.isTerminated else { return nil }
-                    return try readSettings(port: port)
-                }
+                let settings = try await listener.settings(in: app?.bundleURL)
+                try publication.refresh(app?.isTerminated == false ? settings : nil)
             } catch {
                 if Task.isCancelled { return }
+                try publication.refresh(nil)
                 // Keep the socket reserved while Proxyman finishes launching.
                 FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
             }
         }
     }
 
-    @MainActor
+    // Reuse one MCP process for the lifetime of the running Proxyman instance.
+    private actor Listener {
+        var bridge: ProxymanBridge?
+        var application: URL?
+
+        func settings(in app: URL?) throws -> RelaySettings? {
+            if application != app {
+                bridge?.close()
+                bridge = nil
+                application = app
+            }
+            guard let app else { return nil }
+            do {
+                let session = try bridge ?? ProxymanBridge(app: app)
+                bridge = session
+                guard let host = try ProxyHost(status: session.call("get_proxy_status")) else { return nil }
+                return try readSettings(port: host.port)
+            } catch {
+                bridge?.close()
+                bridge = nil
+                throw error
+            }
+        }
+    }
+
     struct Publication {
         let url: URL
-        private var application: NSRunningApplication?
         private var file: FileHandle?
 
         init(url: URL) { self.url = url }
 
-        mutating func refresh(
-            for app: NSRunningApplication?, read: (NSRunningApplication) async throws -> RelaySettings?
-        ) async throws {
-            if let app, application == app {
+        mutating func refresh(_ settings: RelaySettings?) throws {
+            if let settings, file != nil {
                 do {
-                    if try RelaySettings.current(at: url) != nil { return }
+                    if try RelaySettings.current(at: url) == settings { return }
                 } catch is DecodingError {
-                    // Only the live agent can reconstruct its own damaged publication.
+                    // The agent can reconstruct its own damaged publication.
                 }
             }
-            // Releasing the lock expires discovery without unlinking a different publisher.
-            try file?.close()
-            file = nil
-            application = nil
-            guard let app, let settings = try await read(app), !Task.isCancelled else { return }
-            file = try publish(settings, at: url)
-            application = app
+            if let settings {
+                file = try publish(settings, at: url)
+            } else {
+                // Releasing the lock expires discovery without unlinking a different publisher.
+                try file?.close()
+                file = nil
+            }
         }
     }
 
@@ -344,16 +385,15 @@ enum ProxymanAgent {
         return url
     }
 
+    @concurrent
     static func currentHost() async throws -> ProxyHost? {
         guard let runningApp else { return nil }
-        return try await proxyHost(in: runningApp)
-    }
-
-    @concurrent
-    private static func proxyHost(in proxyman: URL) async throws -> ProxyHost {
-        let result = try await runCLI(in: proxyman, arguments: ["proxy-host"], timeout: .seconds(5))
-        try result.requireSuccess("Could not read the Proxyman address.")
-        return try JSONDecoder().decode(ProxyHost.self, from: Data(result.output.utf8))
+        let bridge = try ProxymanBridge(app: runningApp)
+        defer { bridge.close() }
+        guard let host = try ProxyHost(status: bridge.call("get_proxy_status")) else {
+            throw RelayError(message: "Proxyman is not listening. Check the proxy port in Proxyman.")
+        }
+        return try host.forDevices()
     }
 
     static func readSettings(port: UInt16) throws -> RelaySettings {

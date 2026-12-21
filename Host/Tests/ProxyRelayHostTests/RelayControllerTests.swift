@@ -1,4 +1,3 @@
-import AppKit
 import Darwin
 import Foundation
 import Network
@@ -114,14 +113,14 @@ struct RelayControllerTests {
 
     enum FileChange: CaseIterable { case removed, replaced, truncated }
 
-    @Test(arguments: FileChange.allCases) @MainActor
-    func runningSessionRepublishesSettingsAndExpiresOnQuit(change: FileChange) async throws {
+    @Test(arguments: FileChange.allCases)
+    func runningSessionRepublishesSettingsAndExpiresOnQuit(change: FileChange) throws {
         let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         let settings = RelaySettings(port: 9090, certificate: Data([1]))
         var publication = ProxymanAgent.Publication(url: url)
-        try await publication.refresh(for: .current) { _ in settings }
-        try await publication.refresh(for: .current) { _ in throw POSIXError(.EIO) }
+        try publication.refresh(settings)
+        try publication.refresh(settings)
         switch change {
         case .removed:
             try FileManager.default.removeItem(at: url)
@@ -132,10 +131,26 @@ struct RelayControllerTests {
             try file.truncate(atOffset: 0)
             try file.close()
         }
-        try await publication.refresh(for: .current) { _ in settings }
+        try publication.refresh(settings)
         #expect(try RelaySettings.current(at: url) == settings)
-        try await publication.refresh(for: nil) { _ in throw POSIXError(.EIO) }
+        let changed = RelaySettings(port: 9091, certificate: Data([2]))
+        try publication.refresh(changed)
+        #expect(try RelaySettings.current(at: url) == changed)
+        try publication.refresh(nil)
         #expect(try RelaySettings.current(at: url) == nil)
+    }
+
+    @Test
+    func onlyAnActiveListenerCanAdvertiseItsPortAndLocalAccessIsSimulatorOnly() throws {
+        var status: [String: Any] = ["proxyListening": false, "port": 9090, "listenOnLocalhostOnly": true]
+        #expect(try ProxymanAgent.ProxyHost(status: status) == nil)
+        status["proxyListening"] = true
+        status["livePort"] = 9091 as NSNumber
+        let local = try #require(try ProxymanAgent.ProxyHost(status: status))
+        #expect(local.port == 9091)
+        #expect(throws: RelayError.self) { _ = try local.forDevices() }
+        status["listenOnLocalhostOnly"] = false
+        #expect(try ProxymanAgent.ProxyHost(status: status)?.forDevices().port == 9091)
     }
 
     private func proxyStatus(host: String = "", publishedPort: UInt16? = 9090,
@@ -147,7 +162,7 @@ struct RelayControllerTests {
         return try MacProxyStatus(relay: relay) { name, _ in
             switch name {
             case "get_proxy_status":
-                return ["proxyListening": listening, "livePort": 9090 as NSNumber, "systemProxyEnabled": override]
+                return ["proxyListening": listening, "livePort": 9090 as NSNumber, "listenOnLocalhostOnly": false, "systemProxyEnabled": override]
             case "get_settings":
                 return ["settings": [["key": "proxy.override_system_proxy_at_launch", "value": overrideAtLaunch ?? override]]]
             case "get_external_proxy":
@@ -451,6 +466,27 @@ struct RelayControllerTests {
                 }
             }
         }
+    }
+
+    @Test
+    func rejectedRouteLeavesAnUnloadedInstallationStopped() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {}
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("unloaded".utf8).write(to: registration.plist)
+        let initial = try proxyStatus(publishedPort: nil)
+        let inactive = try proxyStatus()
+        await #expect(throws: RelayError.self) {
+            _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
+                read: { inactive }, write: { _, _ in throw RelayError(message: "Rejected") })
+        }
+        #expect(try !registration.isLoaded())
+        #expect(FileManager.default.fileExists(atPath: registration.plist.path))
     }
 
     enum RouteFailure: CaseIterable { case rejected, timeout, unchanged }
