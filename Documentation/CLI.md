@@ -20,9 +20,10 @@ agent and points Proxyman's External Proxy at its SOCKS5 listener on
 `127.0.0.1:19080`. The listener connects to IPv4 destinations over TCP. It
 can't reach IPv6-only destinations or forward UDP.
 
-The agent listens while Proxyman runs. It publishes the HTTP proxy port and
-public CA certificate to the SDK. It doesn't install certificates. Run setup
-again after upgrading ProxyRelay or changing Proxyman’s port or certificate.
+The agent reserves the loopback port until teardown. While Proxyman runs,
+the agent accepts connections and publishes the HTTP proxy port and public
+CA certificate to the SDK. It doesn't install certificates. Run setup again
+after upgrading ProxyRelay or changing Proxyman's port or certificate.
 
 If another process owns the relay port or Proxyman has a conflicting External
 Proxy configuration, resolve the conflict before running setup again.
