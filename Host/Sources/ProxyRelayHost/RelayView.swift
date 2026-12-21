@@ -67,16 +67,22 @@ final class RelayModel {
         statusError = nil
         if action != .status { changeError = nil }
         do {
-            status = try await manage(action, action == .setup && enableMCP)
+            let current = try await manage(action, action == .setup && enableMCP)
+            status = current
+            // Compare future polls with the state that produced this status. The
+            // agent can publish a new port while Proxyman is answering the query.
+            snapshot = RelaySnapshot(registered: current.registered, proxymanRunning: current.proxymanRunning,
+                                     port: current.publishedProxymanPort, systemProxy: current.systemProxy,
+                                     certificateChanged: current.certificateChanged)
         } catch {
             status = nil
+            snapshot = await RelaySnapshot.read()
             if action == .status {
                 statusError = error.localizedDescription
             } else {
                 changeError = error.localizedDescription
             }
         }
-        snapshot = await RelaySnapshot.read()
     }
 
     func openSettings() async {
@@ -99,7 +105,9 @@ final class ManualRelayModel {
     var isListening: Bool { listeningPort != nil }
     private(set) var connectionCount = 0
     private(set) var isBusy = false
-    private(set) var needsCleanup = false
+    private enum RouteState { case unmanaged, pending, connected }
+    private var route = RouteState.unmanaged
+    var needsCleanup: Bool { route != .unmanaged }
     private(set) var error: String?
 
     var isActive: Bool { task != nil }
@@ -141,29 +149,62 @@ final class ManualRelayModel {
         defer { isBusy = false }
         do {
             try await setRoute(true)
-            needsCleanup = true
+            route = .connected
             error = nil
         } catch {
-            if error is RelayController.UnconfirmedRoute { needsCleanup = true }
+            if error is RelayController.UnconfirmedRoute { route = .pending }
             self.error = error.localizedDescription
+        }
+    }
+
+    // The user can also point Proxyman at the listener from its own settings.
+    func checkExternalProxy(
+        targetsRelay: () async throws -> Bool = RelayController.targetsManualRelay
+    ) async {
+        guard isListening, route == .unmanaged, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            if try await targetsRelay() {
+                route = .connected
+                error = "Proxyman is using this relay. Disconnect it before stopping."
+            }
+        } catch {
+            route = .pending
+            self.error = "Check External Proxy before stopping. " + error.localizedDescription
         }
     }
 
     func stop(
         manuallyRestored: Bool = false,
+        targetsRelay: () async throws -> Bool = RelayController.targetsManualRelay,
         setRoute: (Bool) async throws -> Void = RelayController.setManualRoute
     ) async {
         guard !isBusy else { return }
+        if !needsCleanup && !manuallyRestored {
+            await checkExternalProxy(targetsRelay: targetsRelay)
+            guard !needsCleanup else { return }
+        }
         isBusy = true
         defer { isBusy = false }
         if needsCleanup && !manuallyRestored {
-            do { try await setRoute(false) }
-            catch {
+            do {
+                // An inactive route can precede a delayed enable. Keep listening
+                // until we see it or the user confirms a manual disconnection.
+                if route == .pending {
+                    guard try await targetsRelay() else {
+                        error = "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually."
+                        return
+                    }
+                    route = .connected
+                }
+                try await setRoute(false)
+            } catch {
                 self.error = error.localizedDescription
                 return
             }
         }
-        needsCleanup = false
+        route = .unmanaged
         error = nil
         task?.cancel()
         await task?.value
@@ -179,9 +220,19 @@ final class ManualRelayModel {
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let manual = model.manual
         guard !manual.isBusy else { return .terminateCancel }
-        guard manual.needsCleanup else {
+        guard manual.inUse else {
             return model.requestTermination { sender.reply(toApplicationShouldTerminate: true) }
         }
+        Task {
+            await manual.checkExternalProxy()
+            let quit = await confirmTermination(of: manual)
+            sender.reply(toApplicationShouldTerminate: quit)
+        }
+        return .terminateLater
+    }
+
+    private func confirmTermination(of manual: ManualRelayModel) async -> Bool {
+        guard manual.needsCleanup else { return true }
         let alert = NSAlert()
         alert.messageText = "Turn off External Proxy and quit?"
         alert.informativeText = "Proxyman can’t reach the manual relay after ProxyRelay quits."
@@ -190,18 +241,15 @@ final class ManualRelayModel {
         alert.addButton(withTitle: "I Already Disconnected")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            Task {
-                await manual.stop()
-                if let message = manual.error {
-                    let failure = NSAlert()
-                    failure.messageText = message
-                    failure.runModal()
-                }
-                sender.reply(toApplicationShouldTerminate: !manual.needsCleanup)
+            await manual.stop()
+            if let message = manual.error {
+                let failure = NSAlert()
+                failure.messageText = message
+                failure.runModal()
             }
-            return .terminateLater
-        case .alertThirdButtonReturn: return .terminateNow
-        default: return .terminateCancel
+            return !manual.needsCleanup
+        case .alertThirdButtonReturn: return true
+        default: return false
         }
     }
 }
@@ -315,6 +363,9 @@ extension MacProxyStatus.Route {
                         Button("Update Relay…") { confirmSetup = true }
                             .disabled(model.manual.inUse)
                     }
+                    // A loaded launch agent can outlive its plist.
+                    Button("Remove Relay…", role: .destructive) { confirmStop = true }
+                        .disabled(model.manual.inUse)
                 }
                 .disabled(!model.canChange)
             }

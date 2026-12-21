@@ -576,6 +576,7 @@ struct RelayControllerTests {
             return ready
         }
         #expect(model.status?.ready == true)
+        #expect(model.snapshot == RelaySnapshot(registered: true, proxymanRunning: true, port: 9090, systemProxy: false))
         #expect(model.changeError == "Could not restore the relay")
         await model.perform(.setup) { _, _ in ready }
         #expect(model.changeError == nil)
@@ -604,8 +605,8 @@ struct RelayControllerTests {
                 #expect(arguments["enabled"] as? Bool == enabled)
                 changes.append(enabled)
                 if changes == [true, false] { throw POSIXError(.ECONNREFUSED) }
-                host = arguments["host"] as? String ?? ""
                 if enabled && timeout { throw POSIXError(.ETIMEDOUT) }
+                host = arguments["host"] as? String ?? ""
                 return [:]
             }
         }
@@ -613,7 +614,14 @@ struct RelayControllerTests {
         await manual.enableExternalProxy(setRoute: setRoute)
         #expect(manual.needsCleanup)
         #expect((manual.error != nil) == timeout)
-        await manual.stop(setRoute: setRoute)
+        if timeout {
+            await manual.stop(targetsRelay: { false }, setRoute: setRoute)
+            #expect(manual.isListening)
+            #expect(manual.needsCleanup)
+            #expect(changes == [true])
+            host = "127.0.0.1"
+        }
+        await manual.stop(targetsRelay: { host == "127.0.0.1" }, setRoute: setRoute)
         #expect(manual.needsCleanup)
         #expect(manual.error != nil)
         let client = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
@@ -623,6 +631,21 @@ struct RelayControllerTests {
         #expect(changes == [true, false, false])
         #expect(!manual.inUse)
         #expect(manual.error == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStopDetectsAProxyConfiguredOutsideTheApp() async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: { true }) { _ in Issue.record("Unexpected change before confirmation") }
+        #expect(manual.needsCleanup)
+        #expect(manual.isListening)
+        await manual.stop(manuallyRestored: true, setRoute: { _ in
+            Issue.record("Unexpected change after manual cleanup")
+        })
+        #expect(!manual.inUse)
     }
 
     @Test
