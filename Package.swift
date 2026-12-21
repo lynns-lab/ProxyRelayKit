@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "ProxyRelayKit", targets: ["ProxyRelayKit"])
     ],
     targets: [
-        .target(name: "ProxyRelayKit")
+        .target(name: "ProxyRelayKit"),
+        .testTarget(name: "ProxyRelayKitTests", dependencies: ["ProxyRelayKit"]),
     ]
 )

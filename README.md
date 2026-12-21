@@ -24,13 +24,23 @@ The design leaves VPN configuration and certificate trust under your control.
 
 ## Build the package
 
-The package requires Swift 6.3 or later and targets iOS 17 and macOS 14 or
-later. You can build the empty module to check your development environment.
+The package requires Swift 6.3 or later and targets iOS 17 and macOS 14 or later.
 
 ```sh
 swift build --configuration release
 xcodebuild build -scheme ProxyRelayKit -destination 'generic/platform=iOS Simulator'
 ```
+
+## Test without Proxyman
+
+```sh
+xcodebuild test -scheme ProxyRelayKit -destination 'platform=macOS'
+```
+
+The routing test starts a listener on an available loopback port. It uses
+a real `URLSession` and checks that the listener receives the expected HTTP
+`CONNECT` request. The listener closes the connection before TLS starts.
+You don't need Proxyman, a VPN, or a trusted test certificate to run the test.
 
 ## Build the documentation
 
