@@ -13,6 +13,7 @@ final class RelayModel {
     private(set) var operation: RelayController.Action?
     private(set) var statusError: String?
     var changeError: String?
+    @ObservationIgnored private var requestID: UUID?
     @ObservationIgnored private var terminationReply: (() -> Void)?
 
     var title: String {
@@ -35,7 +36,7 @@ final class RelayModel {
         return "Not Ready"
     }
 
-    var canChange: Bool { operation == nil && !manual.isBusy }
+    var canChange: Bool { (operation == nil || operation == .status) && !manual.isBusy }
 
     func requestTermination(reply: @escaping () -> Void) -> NSApplication.TerminateReply {
         guard operation == .setup || operation == .teardown else { return .terminateNow }
@@ -66,41 +67,47 @@ final class RelayModel {
             try await RelayController.manage($0, enableMCP: $1)
         }
     ) async {
-        guard canChange, action == .status || !manual.inUse else { return }
+        guard canChange, action == .status ? operation == nil : !manual.inUse else { return }
+        // A confirmed change takes precedence over a status check already in flight.
+        let id = UUID()
+        requestID = id
         operation = action
-        defer {
-            operation = nil
-            let reply = terminationReply
-            terminationReply = nil
-            reply?()
-        }
-        statusError = nil
         if action != .status { changeError = nil }
+        var current: MacProxyStatus?
+        let local: RelaySnapshot
+        var checkError: String?
         do {
-            let current = try await manage(action, action == .setup && enableMCP)
-            status = current
+            let result = try await manage(action, action == .setup && enableMCP)
+            current = result
             // Compare future polls with the state that produced this status. The
             // agent can publish a new port while Proxyman is answering the query.
-            snapshot = RelaySnapshot(registered: current.registered, proxymanRunning: current.proxymanRunning,
-                                     port: current.publishedProxymanPort, systemProxy: current.systemProxy,
-                                     certificateChanged: current.certificateChanged)
+            local = RelaySnapshot(registered: result.registered, proxymanRunning: result.proxymanRunning,
+                                  port: result.publishedProxymanPort, systemProxy: result.systemProxy,
+                                  certificateChanged: result.certificateChanged)
         } catch {
-            status = nil
-            snapshot = await RelaySnapshot.read()
             if action == .status {
-                statusError = error.localizedDescription
+                checkError = error.localizedDescription
             } else {
                 changeError = error.localizedDescription
             }
+            local = await RelaySnapshot.read()
         }
-        loadedWithoutPlist = false
-        if snapshot?.registered == false {
+        var loaded = false
+        if !local.registered {
             // A loaded job can still own the port after its plist is removed.
-            do { loadedWithoutPlist = try await Self.isLoaded(registration) }
-            catch {
-                statusError = [statusError, error.localizedDescription].compactMap { $0 }.joined(separator: "\n")
-            }
+            do { loaded = try await Self.isLoaded(registration) }
+            catch { checkError = [checkError, error.localizedDescription].compactMap { $0 }.joined(separator: "\n") }
         }
+        guard requestID == id else { return }
+        status = current
+        snapshot = local
+        loadedWithoutPlist = loaded
+        statusError = checkError
+        requestID = nil
+        operation = nil
+        let reply = terminationReply
+        terminationReply = nil
+        reply?()
     }
 
     @concurrent private static func isLoaded(_ registration: ProxymanAgent.Registration) async throws -> Bool {

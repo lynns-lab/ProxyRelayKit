@@ -582,6 +582,23 @@ struct RelayControllerTests {
         #expect(model.changeError == nil)
     }
 
+    @Test(arguments: [RelayController.Action.setup, .teardown]) @MainActor
+    func confirmedChangesSupersedeAnInFlightStatusCheck(action: RelayController.Action) async throws {
+        let model = RelayModel()
+        let ready = try proxyStatus(host: "127.0.0.1")
+        let stopped = try proxyStatus(publishedPort: nil, registered: false)
+        let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false))
+        await model.perform(.status, registration: registration) { _, _ in
+            await model.perform(action, registration: registration) { _, _ in
+                action == .setup ? ready : stopped
+            }
+            return action == .setup ? stopped : ready
+        }
+        #expect(model.automatic == (action == .setup))
+        #expect(model.status?.ready == (action == .setup))
+        #expect(model.operation == nil)
+    }
+
     @Test @MainActor
     func automaticModeIncludesAnAgentThatOutlivedItsPlist() async throws {
         let model = RelayModel()
