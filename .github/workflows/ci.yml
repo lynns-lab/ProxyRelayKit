@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for macOS and iOS Simulator
+    if: github.repository_id == '1505440627' && github.repository_owner_id == '350999201'
+    runs-on: xcode-runnerkit-public
+    timeout-minutes: 15
+    steps:
+      - name: Verify Xcode 27.3 in the public VM
+        run: xcodebuild -version | grep -Fx 'Xcode 27.3'
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build for macOS
+        run: swift build --build-system swiftbuild --configuration release
+
+      - name: Build for iOS Simulator
+        run: xcodebuild build -scheme ProxyRelayKit -destination 'generic/platform=iOS Simulator'
+
+      - name: Build DocC documentation
+        run: |
+          xcodebuild docbuild \
+            -scheme ProxyRelayKit \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .build/docc \
+            OTHER_DOCC_FLAGS=--warnings-as-errors
