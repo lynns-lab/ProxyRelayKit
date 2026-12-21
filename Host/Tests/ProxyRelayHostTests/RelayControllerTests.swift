@@ -594,6 +594,32 @@ struct RelayControllerTests {
         }
     }
 
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStartupHonorsTheAutomaticInstallationLock() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let registration = ProxymanAgent.Registration(library: library, applicationSupport: library)
+        let lock = try await registration.acquireLock()
+        defer { withExtendedLifetime(lock) {} }
+        let manual = ManualRelayModel()
+        manual.start(registration: registration)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!manual.isActive)
+        #expect(manual.connectionError?.contains("Another process") == true)
+    }
+
+    @Test @MainActor
+    func immediateStopChecksTheRouteBeforeReadiness() async {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        var checked = false
+        await manual.stop(targetsRelay: { checked = true; return true })
+        #expect(checked)
+        #expect(manual.needsCleanup)
+        await manual.stop(manuallyRestored: true)
+        #expect(!manual.inUse)
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [false, true]) @MainActor
     func manualRelayStaysAvailableUntilCleanupSucceeds(timeout: Bool) async throws {
         let model = RelayModel()

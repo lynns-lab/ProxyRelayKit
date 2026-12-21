@@ -107,35 +107,12 @@ private struct DeviceProxyGuide: View {
     var body: some View {
         Section {
             HStack(alignment: .top, spacing: 12) {
-                Step(title: "1. Settings → Wi-Fi", instruction: "Tap ⓘ next to your network.") {
-                    Label("Wi-Fi", systemImage: "wifi")
-                    Divider()
-                    HStack {
-                        Image(systemName: "checkmark").foregroundStyle(.blue)
-                        Text("Network")
-                        Spacer()
-                        Image(systemName: "info.circle").foregroundStyle(.blue)
-                    }
-                }
-                Step(title: "2. Configure Proxy", instruction: "Scroll down and tap Configure Proxy.") {
-                    Text("HTTP Proxy").foregroundStyle(.secondary)
-                    Divider()
-                    HStack {
-                        Text("Configure Proxy")
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                }
-                Step(title: "3. Manual", instruction: "Note the old settings, enter the server and port, then tap Save.") {
-                    HStack {
-                        Text("Manual")
-                        Spacer()
-                        Image(systemName: "checkmark").foregroundStyle(.blue)
-                    }
-                    Divider()
-                    Text("Server").foregroundStyle(.secondary)
-                    Text("Port").foregroundStyle(.secondary)
-                }
+                Step(title: "1. Settings → Wi-Fi", image: "wifi-settings",
+                     instruction: "Tap ⓘ next to your Wi-Fi network.")
+                Step(title: "2. Configure Proxy", image: "wifi-proxy",
+                     instruction: "Scroll down and tap Configure Proxy.")
+                Step(title: "3. Manual", image: "manual-proxy",
+                     instruction: "Note the old settings, enter the server and port, then tap Save.")
             }
         } header: {
             Text("Set Up the Wi-Fi Proxy")
@@ -144,31 +121,29 @@ private struct DeviceProxyGuide: View {
         }
     }
 
-    private struct Step<Content: View>: View {
+    private struct Step: View {
         let title: String
+        let image: String
         let instruction: String
-        @ViewBuilder let content: Content
         @State private var enlarged = false
-
-        private var preview: some View {
-            VStack(alignment: .leading, spacing: 8) { content }
-                .padding(10)
-                .frame(maxWidth: .infinity, minHeight: 100)
-                .background(.background, in: .rect(cornerRadius: 10))
-        }
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
-                Button { enlarged = true } label: {
-                    preview.font(.caption).minimumScaleFactor(0.8)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Enlarge " + title)
-                .help("Click to enlarge")
-                .popover(isPresented: $enlarged) {
-                    preview.font(.title2).frame(width: 300).padding()
-                        .accessibilityLabel(instruction)
+                if let screenshot = Bundle.module.image(forResource: image) {
+                    let preview = Image(nsImage: screenshot).resizable().scaledToFit()
+                    Button {
+                        enlarged = true
+                    } label: {
+                        preview.clipShape(.rect(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Enlarge \(title)")
+                    .help("Click to enlarge")
+                    .popover(isPresented: $enlarged) {
+                        preview.frame(maxWidth: 350, maxHeight: 540)
+                            .accessibilityLabel(instruction)
+                    }
                 }
                 Text(instruction).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

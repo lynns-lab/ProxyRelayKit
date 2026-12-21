@@ -117,6 +117,7 @@ final class RelayModel {
 @MainActor @Observable
 final class ManualRelayModel {
     private var task: Task<Void, Never>?
+    @ObservationIgnored private var startupLock: FileHandle?
     private(set) var listeningPort: NWEndpoint.Port?
     var isListening: Bool { listeningPort != nil }
     private(set) var connectionCount = 0
@@ -134,19 +135,27 @@ final class ManualRelayModel {
 
     isolated deinit { task?.cancel() }
 
-    func start(on port: NWEndpoint.Port = IPv4Proxy.port) {
+    func start(on port: NWEndpoint.Port = IPv4Proxy.port,
+               registration: ProxymanAgent.Registration = ProxymanAgent.registration) {
         guard !inUse, !isBusy else { return }
         connectionCount = 0
         connectionError = nil
         error = nil
         task = Task { [weak self] in
             do {
+                // Serialize the bind with the CLI's port check. Once bound, the
+                // socket itself prevents automatic setup from claiming the port.
+                if port == IPv4Proxy.port {
+                    self?.startupLock = try await registration.acquireLock()
+                    try Task.checkCancellation()
+                }
                 try await IPv4Proxy.run(on: port) { [weak self] event in
                     await self?.apply(event)
                 }
             } catch {
                 if !Task.isCancelled { self?.connectionError = error.localizedDescription }
             }
+            self?.startupLock = nil
             self?.listeningPort = nil
             self?.task = nil
         }
@@ -155,7 +164,9 @@ final class ManualRelayModel {
     private func apply(_ event: IPv4Proxy.Event) {
         guard task?.isCancelled == false else { return }
         switch event {
-        case .ready(let port): listeningPort = port
+        case .ready(let port):
+            startupLock = nil
+            listeningPort = port
         case .connected: connectionCount += 1
         case .failure(let message): connectionError = message
         }
@@ -181,7 +192,7 @@ final class ManualRelayModel {
     func checkExternalProxy(
         targetsRelay: () async throws -> Bool = RelayController.targetsManualRelay
     ) async {
-        guard isListening || inspectionFailed, !needsCleanup, !isBusy else { return }
+        guard isActive || inspectionFailed, !needsCleanup, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         do {
@@ -344,7 +355,19 @@ extension MacProxyStatus.Route {
                 } message: {
                     Text("This disconnects Proxyman from the relay and removes its launch agent. This leaves the Mac system proxy unchanged.")
                 }
-                if model.snapshot != nil && (!registered || model.manual.inUse) {
+                if registered && !model.manual.inUse {
+                    HStack {
+                        if model.status?.ready != true && model.snapshot?.proxymanRunning == true {
+                            Button("Show Log") {
+                                NSWorkspace.shared.activateFileViewerSelecting([ProxymanAgent.registration.logURL])
+                            }
+                        }
+                        Spacer()
+                        Button("Update Relay…") { confirmSetup = true }
+                        Button("Remove Relay…", role: .destructive) { confirmStop = true }
+                    }
+                    .disabled(!model.canChange)
+                } else if model.snapshot != nil {
                     ManualRelay(model: model.manual).disabled(!model.canChange)
                 }
             } header: {
@@ -357,20 +380,11 @@ extension MacProxyStatus.Route {
             Section("Endpoints") {
                 LabeledContent("Proxyman", value: port.map { "127.0.0.1:\($0)" } ?? "—")
                 LabeledContent("SOCKS5", value: "127.0.0.1:\(IPv4Proxy.port.rawValue)")
-                if let route = model.status?.externalProxy, !model.manual.inUse, route != .proxyRelay || !registered {
+                if let route = model.status?.externalProxy, !model.manual.inUse, route != (registered ? .proxyRelay : .inactive) {
                     LabeledContent("External Proxy", value: route.title)
                 }
             }
             .textSelection(.enabled)
-            if registered && model.status?.ready != true && model.snapshot?.proxymanRunning == true {
-                Section {
-                    Button("Reinstall Relay…") { confirmSetup = true }
-                    Button("Show Log") {
-                        NSWorkspace.shared.activateFileViewerSelecting([ProxymanAgent.registration.logURL])
-                    }
-                }
-                .disabled(!model.canChange || model.manual.inUse)
-            }
             if let error = model.changeError {
                 HStack {
                     Text(error).foregroundStyle(.red).textSelection(.enabled)
@@ -382,27 +396,16 @@ extension MacProxyStatus.Route {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
-        .confirmationDialog("Set up the automatic relay?", isPresented: $confirmSetup) {
+        .confirmationDialog(registered ? "Update the automatic relay?" : "Set up the automatic relay?", isPresented: $confirmSetup) {
             Button(registered ? "Update Relay" : "Set Up Relay") { Task { await model.perform(.setup) } }
-            Button("Enable MCP and Set Up") { Task { await model.perform(.setup, enableMCP: true) } }
+            Button(registered ? "Enable MCP and Update" : "Enable MCP and Set Up") { Task { await model.perform(.setup, enableMCP: true) } }
         } message: {
             Text("Setup turns off Proxyman’s system proxy and launch override, routes External Proxy through the relay, and keeps the relay installed after you quit. If you enable the MCP server, it stays on until you turn it off in Proxyman.")
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) {
                 Button("External Proxy…") { Task { await model.openSettings() } }
                     .disabled(!model.canChange)
-                Menu("Relay Options", systemImage: "ellipsis.circle") {
-                    Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.perform(.status) } }
-                        .keyboardShortcut("r")
-                    if registered {
-                        Button("Update Relay…") { confirmSetup = true }
-                            .disabled(model.manual.inUse)
-                    }
-                    Button("Remove Relay…", role: .destructive) { confirmStop = true }
-                        .disabled(model.manual.inUse)
-                }
-                .disabled(!model.canChange)
             }
         }
         .onChange(of: model.manual.inUse) {

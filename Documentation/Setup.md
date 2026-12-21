@@ -5,6 +5,10 @@ Turn on **Relay automatically with Proxyman** and choose **Set Up Relay**.
 If Proxyman's MCP server is off, choose **Enable MCP and Set Up**. Wait for
 **Listening** next to **IPv4 Relay**. **Endpoints** shows both proxy addresses.
 
+ProxyRelay checks the relay status automatically. Choose **Update Relay**
+below the switch after upgrading ProxyRelay or changing Proxyman's port or
+certificate.
+
 Proxyman sends outbound requests to the SOCKS5 relay at `127.0.0.1:19080`.
 The relay opens IPv4 TCP connections using the Mac's existing routes. It
 doesn't change VPN routes or add support for IPv6-only destinations or UDP.
@@ -62,8 +66,8 @@ Stop** when you finish. The simulator SDK requires the automatic relay.
 ## Disconnect
 
 Restore the device's Wi-Fi proxy settings. To remove the automatic relay,
-leave Proxyman open, turn off **Relay automatically with Proxyman** and
-choose **Remove Relay**. This disables the relay's External Proxy route
+leave Proxyman open and choose **Remove Relay** below the switch.
+This disables the relay's External Proxy route
 and removes its launch agent. Then restart any simulator app that used the SDK.
 Removal leaves the system proxy and launch override unchanged. If you enabled
 MCP during setup, it stays enabled until you turn it off in Proxyman.

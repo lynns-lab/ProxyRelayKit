@@ -15,8 +15,8 @@ Open [ProxyRelayKit.xcworkspace](ProxyRelayKit.xcworkspace), select
 MCP server is off, choose **Enable MCP and Set Up**.
 
 Setup turns off Proxyman's system proxy and launch override. The relay stays
-installed when you quit the app. To remove it, leave Proxyman open, turn off
-the switch and choose **Remove Relay**.
+installed when you quit the app. To remove it, leave Proxyman open and
+choose **Remove Relay** below the switch.
 
 ## Documentation
 
