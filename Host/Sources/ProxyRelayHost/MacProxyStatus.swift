@@ -132,7 +132,7 @@ struct MacProxyStatus: Encodable {
         guard externalProxy != .conflict else {
             throw RelayError(message: "A different External Proxy configuration is in use. Resolve the conflict before removing the relay.")
         }
-        if usesRelay && publishedProxymanPort == nil { try registration.checkPortBeforeLaunch() }
+        if usesRelay { try registration.checkPortOwnership() }
         return true
     }
 

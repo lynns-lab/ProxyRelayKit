@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 import Network
@@ -110,6 +111,21 @@ struct RelayControllerTests {
         try FileManager.default.removeItem(at: url)
     }
 
+    @Test @MainActor
+    func runningSessionRepublishesMissingSettingsAndExpiresOnQuit() async throws {
+        let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let settings = RelaySettings(port: 9090, certificate: Data([1]))
+        var publication = ProxymanAgent.Publication(url: url)
+        try await publication.refresh(for: .current) { _ in settings }
+        try await publication.refresh(for: .current) { _ in throw POSIXError(.EIO) }
+        try FileManager.default.removeItem(at: url)
+        try await publication.refresh(for: .current) { _ in settings }
+        #expect(try RelaySettings.current(at: url) == settings)
+        try await publication.refresh(for: nil) { _ in throw POSIXError(.EIO) }
+        #expect(try RelaySettings.current(at: url) == nil)
+    }
+
     private func proxyStatus(host: String = "", publishedPort: UInt16? = 9090,
                              systemProxy: Bool = false, override: Bool = false,
                              registered: Bool = true, paused: Bool = false, listening: Bool = true,
@@ -190,7 +206,10 @@ struct RelayControllerTests {
 
     @Test
     func teardownChecksRegistrationAndTheSOCKSEntryIndependently() throws {
-        var registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false)) {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        var registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, runner: FailedRegistrationCommands(updating: false)
+        ) {
             throw POSIXError(.EADDRINUSE)
         }
         let unregistered = try proxyStatus(host: "127.0.0.1", publishedPort: nil, registered: false)
@@ -291,10 +310,10 @@ struct RelayControllerTests {
         try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: registration.plist)
         let claim = try registration.claimListener()
-        try registration.checkPortBeforeLaunch()
+        try registration.checkPortOwnership()
         #expect(throws: POSIXError.self) { try registration.claimListener().close() }
         try claim.close()
-        #expect(throws: POSIXError(.EADDRINUSE)) { try registration.checkPortBeforeLaunch() }
+        #expect(throws: POSIXError(.EADDRINUSE)) { try registration.checkPortOwnership() }
     }
 
     @Test(arguments: [false, true])
@@ -349,6 +368,11 @@ struct RelayControllerTests {
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
         let settings = RelaySettings(port: 9090, certificate: Data([1]))
         let writer = try ProxymanAgent.publish(settings, at: registration.settingsURL)
+        let status = try proxyStatus(host: "127.0.0.1")
+        await #expect(throws: RelayError.self) {
+            _ = try await RelayController.configureRelay(status, registration: registration, removing: true,
+                read: { status }, write: { _, _ in Issue.record("Changed another listener's route") })
+        }
         await #expect(throws: RelayError.self) { try await registration.setEnabled(false) }
         #expect(try RelaySettings.current(at: registration.settingsURL) == settings)
         try writer.close()

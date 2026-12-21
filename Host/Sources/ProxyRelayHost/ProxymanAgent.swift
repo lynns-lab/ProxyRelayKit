@@ -100,9 +100,7 @@ enum ProxymanAgent {
             var attemptedStart = false
             do {
                 if wasLoaded { try stop() }
-                guard try RelaySettings.current(at: settingsURL) == nil else {
-                    throw RelayError(message: "A separate listener is still publishing proxy settings.")
-                }
+                try checkForOtherPublisher()
                 try removeIfPresent(settingsURL)
                 if rename(bundle.path, backup.path) == 0 {
                     backedUp = true
@@ -161,7 +159,7 @@ enum ProxymanAgent {
             return job
         }
 
-        func checkPortBeforeLaunch() throws {
+        func checkPortOwnership() throws {
             if try isLoaded() {
                 do {
                     let job = try FileHandle(forReadingFrom: plist)
@@ -171,7 +169,14 @@ enum ProxymanAgent {
                     }
                 } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {}
             }
+            try checkForOtherPublisher()
             try checkPort()
+        }
+
+        private func checkForOtherPublisher() throws {
+            guard try RelaySettings.current(at: settingsURL) == nil else {
+                throw RelayError(message: "A separate listener is still publishing proxy settings.")
+            }
         }
 
         func restart() throws {
@@ -257,29 +262,45 @@ enum ProxymanAgent {
             observation.invalidate()
             refresh.cancel()
         }
-        var currentApp: NSRunningApplication?
-        var published: FileHandle?
-        defer { withExtendedLifetime(published) {} }
+        var publication = Publication(url: settingsURL)
         for await _ in changes {
-            if let currentApp, !currentApp.isTerminated { continue }
-            // Releasing the lock expires discovery without unlinking a different publisher.
-            try published?.close()
-            published = nil
-            currentApp = nil
-            guard let app = NSWorkspace.shared.runningApplications.first(where: {
+            let app = NSWorkspace.shared.runningApplications.first {
                 $0.bundleIdentifier == "com.proxyman.NSProxy" && $0.bundleURL != nil && !$0.isTerminated
-            }), let bundle = app.bundleURL else { continue }
+            }
             do {
-                let port = try await proxyHost(in: bundle).port
-                let settings = try readSettings(port: port)
-                guard !app.isTerminated && !Task.isCancelled else { continue }
-                published = try publish(settings, at: settingsURL)
-                currentApp = app
+                try await publication.refresh(for: app) { application in
+                    guard let bundle = application.bundleURL else { return nil }
+                    let port = try await proxyHost(in: bundle).port
+                    guard !application.isTerminated else { return nil }
+                    return try readSettings(port: port)
+                }
             } catch {
                 if Task.isCancelled { return }
                 // Keep the socket reserved while Proxyman finishes launching.
                 FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
             }
+        }
+    }
+
+    @MainActor
+    struct Publication {
+        let url: URL
+        private var application: NSRunningApplication?
+        private var file: FileHandle?
+
+        init(url: URL) { self.url = url }
+
+        mutating func refresh(
+            for app: NSRunningApplication?, read: (NSRunningApplication) async throws -> RelaySettings?
+        ) async throws {
+            if let app, application == app, FileManager.default.fileExists(atPath: url.path) { return }
+            // Releasing the lock expires discovery without unlinking a different publisher.
+            try file?.close()
+            file = nil
+            application = nil
+            guard let app, let settings = try await read(app), !Task.isCancelled else { return }
+            file = try publish(settings, at: url)
+            application = app
         }
     }
 

@@ -50,7 +50,7 @@ enum RelayController {
                 }
                 return try await configure(action, app: app, starting: false)
             }
-            try ProxymanAgent.registration.checkPortBeforeLaunch()
+            try ProxymanAgent.registration.checkPortOwnership()
             let (app, launched) = try await openProxyman(enableMCP: enableMCP)
             do {
                 if launched { try await disableLaunchProxy(in: app) }
