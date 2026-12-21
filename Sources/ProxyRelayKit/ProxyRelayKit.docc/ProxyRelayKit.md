@@ -1,22 +1,34 @@
 # ``ProxyRelayKit``
 
-Inspect an app's network traffic in Proxyman while your Mac stays connected to a VPN.
+Inspect traffic from an iOS Simulator app in Proxyman while your Mac stays connected to a VPN.
 
 ## Overview
 
-ProxyRelayKit targets iOS 27 or later and macOS 27 or later. The package is
-in development and doesn't expose any public APIs yet.
+Add the ProxyRelayKit product to an app targeting iOS 17 or later. The package
+also builds on macOS 27 or later. Only iOS Simulator installs the proxy.
 
-### How traffic will reach Proxyman
+Start the relay on your Mac and trust Proxyman's certificate in the simulator.
+To inspect HTTPS content, enable SSL Proxying for the hosts you want to inspect.
+Call ``SimulatorProxy/install(socksProxyPort:)`` before the first request.
 
-An app running in iOS Simulator will opt in to proxying at launch. Its requests
-will go to Proxyman on the Mac. Other apps on the Mac will keep their existing
-proxy settings.
+```swift
+import ProxyRelayKit
 
-If Proxyman needs a relay to reach an IPv4 destination, the ProxyRelay Mac app
-will provide one. The relay will use the Mac's existing network routes.
+func prepareNetworking() async throws {
+    try await SimulatorProxy.install()
+}
+```
 
-### Using a physical device
+The app reads the HTTP port and public certificate from the active relay.
+Installation affects the entire simulator app process. It replaces the default
+network proxy settings and uses Objective-C method exchange to configure new
+WebKit data stores and background sessions. If the proxy becomes unavailable,
+requests can connect directly. Restart the app after changing the proxy port.
 
-On iPhone and iPad, the planned setup uses the device's Wi-Fi proxy settings.
-You won't need to link ProxyRelayKit into the app.
+On iPhone or iPad, set the device's Wi-Fi proxy instead. You don't need the SDK.
+
+## Topics
+
+### Simulator setup
+
+- ``SimulatorProxy``
