@@ -48,7 +48,7 @@ struct MacProxyStatus: Encodable {
             return settings
         }
 
-        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool?) {
+        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool, conflictingSOCKSHost: String?) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
                   let bypass = external["bypass_host"] as? String,
@@ -65,20 +65,20 @@ struct MacProxyStatus: Encodable {
             let relayPort = port == Int(IPv4Proxy.port.rawValue)
             let ours = host == "127.0.0.1" && relayPort
             if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
-                // A manually entered alias can use the listener without belonging to us.
-                return (.conflict, enabled && active && relayPort ? pointsToLoopback(host) : false)
+                return (.conflict, enabled && active && ours, enabled && active && relayPort ? host : nil)
             }
-            if active && ours { return (enabled ? .proxyRelay : .paused, enabled) }
-            return (.inactive, false)
+            if active && ours { return (enabled ? .proxyRelay : .paused, enabled, nil) }
+            return (.inactive, false, nil)
         }
 
-        private static func pointsToLoopback(_ host: String) -> Bool? {
-            let name = host.lowercased()
-            if name == "localhost" || name == "localhost." { return true }
-            if let address = IPv4Address(host) { return address == .loopback }
-            if let address = IPv6Address(host) { return address.isIPv4Mapped && address.asIPv4 == .loopback }
-            // A custom hostname may resolve differently in Proxyman.
-            return nil
+        // Only the exact SOCKS configuration can be disconnected automatically.
+        // Another hostname may reach this listener through Proxyman’s own resolver.
+        static func targetsManualRelay(_ external: [String: Any]) throws -> Bool {
+            let settings = try read(external)
+            guard let host = settings.conflictingSOCKSHost else { return settings.targetsRelay }
+            if let address = IPv4Address(host), address != .loopback { return false }
+            if let address = IPv6Address(host), !address.isIPv4Mapped || address.asIPv4 != .loopback { return false }
+            throw RelayError(message: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
         }
     }
 

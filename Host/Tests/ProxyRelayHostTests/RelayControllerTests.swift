@@ -647,7 +647,9 @@ struct RelayControllerTests {
         manual.start(on: .any)
         while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
         try #require(manual.isListening)
-        await manual.stop(targetsRelay: { true }) { _ in Issue.record("Unexpected change before confirmation") }
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: "127.0.0.1"))
+        }) { _ in Issue.record("Unexpected change before confirmation") }
         #expect(manual.needsCleanup)
         #expect(manual.isListening)
         await manual.stop(manuallyRestored: true, setRoute: { _ in
@@ -672,18 +674,28 @@ struct RelayControllerTests {
         #expect(manual.error == nil)
     }
 
-    @Test(arguments: ["localhost", "LOCALHOST.", "::ffff:127.0.0.1"])
-    func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) throws {
-        let status = try proxyStatus(host: host)
-        #expect(status.targetsRelay == true)
-        #expect(status.externalProxy == .conflict)
-        #expect(try proxyStatus(host: host, paused: true).targetsRelay == false)
-        #expect(try proxyStatus(host: "192.0.2.1").targetsRelay == false)
-        #expect(try proxyStatus(host: "relay.test").targetsRelay == nil)
+    @Test(.timeLimit(.minutes(1)), arguments: ["localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test"]) @MainActor
+    func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: host))
+        }) { _ in Issue.record("Unexpected change to an external proxy") }
+        #expect(manual.inspectionFailed)
+        #expect(!manual.needsCleanup)
+        #expect(!manual.canApply)
+        #expect(manual.isListening)
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: host, paused: true))
+        }) { _ in Issue.record("Unexpected change after disconnecting in Proxyman") }
+        #expect(!manual.inUse)
     }
 
     @Test
     func manualRelayLeavesOtherProxyDestinationsAlone() throws {
+        #expect(try !MacProxyStatus.Route.targetsManualRelay(externalProxy(host: "192.0.2.1")))
         for enabled in [true, false] {
             #expect(throws: RelayError.self) {
                 try RelayController.configureManualRoute(enabled: enabled) { name, _ in

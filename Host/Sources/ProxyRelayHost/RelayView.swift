@@ -109,7 +109,7 @@ final class ManualRelayModel {
     private var route = RouteState.unmanaged
     var needsCleanup: Bool { route == .enabling || route == .connected || route == .disabling }
     var inspectionFailed: Bool { route == .unverified }
-    var canApply: Bool { isListening && route != .enabling && route != .disabling && !isBusy }
+    var canApply: Bool { isListening && (route == .unmanaged || route == .connected) && !isBusy }
     private(set) var error: String?
     private(set) var connectionError: String?
 
@@ -243,8 +243,8 @@ final class ManualRelayModel {
     private func confirmTermination(of manual: ManualRelayModel) async -> Bool {
         if manual.inspectionFailed {
             let alert = NSAlert()
-            alert.messageText = "Quit without checking External Proxy?"
-            alert.informativeText = "If Proxyman still points to the relay, requests will fail when you reopen Proxyman."
+            alert.messageText = "Quit without disconnecting External Proxy?"
+            alert.informativeText = manual.error ?? "Proxyman may still point to the relay."
             alert.addButton(withTitle: "Cancel")
             alert.addButton(withTitle: "Quit Anyway")
             return alert.runModal() == .alertSecondButtonReturn
@@ -422,7 +422,7 @@ private struct ManualRelay: View {
             Text("Proxyman will use SOCKS5 at 127.0.0.1:\(String(IPv4Proxy.port.rawValue)). Stopping this relay turns off External Proxy.")
         }
         if model.needsCleanup || model.inspectionFailed {
-            Button(model.inspectionFailed ? "Stop Without Checking External Proxy" : "I Already Disconnected — Stop Relay") {
+            Button(model.inspectionFailed ? "Stop Without Disconnecting" : "I Already Disconnected — Stop Relay") {
                 Task { await model.stop(manuallyRestored: true) }
             }
         }
