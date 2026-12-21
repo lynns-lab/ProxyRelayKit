@@ -29,14 +29,23 @@ jobs:
           persist-credentials: false
 
       - name: Build for macOS
-        run: swift build --build-system swiftbuild --configuration release
+        run: swift build --package-path Host --build-system swiftbuild --configuration release
+
+      - name: Build the ProxyRelay app
+        run: |
+          xcodebuild build -workspace ProxyRelayKit.xcworkspace -scheme ProxyRelay \
+            -configuration Release -destination 'platform=macOS' -derivedDataPath .build/App
+
+      - name: Test the Mac relay and CLI without Proxyman
+        working-directory: Host
+        run: xcodebuild test -scheme ProxyRelayHost-Package -destination 'platform=macOS'
 
       - name: Run package tests without Proxyman
-        run: xcodebuild test -scheme ProxyRelayKit -destination 'platform=macOS'
+        run: xcodebuild test -workspace . -scheme ProxyRelayKit -destination 'platform=macOS'
 
       - name: Build the SDK tests for iOS Simulator
         run: |
-          xcodebuild build-for-testing -scheme ProxyRelayKit \
+          xcodebuild build-for-testing -workspace . -scheme ProxyRelayKit \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/SimulatorTests"
 
@@ -67,7 +76,7 @@ jobs:
               device = simctl("create", name, iphone["identifier"], runtime["bundlePath"])
               try:
                   subprocess.run([
-                      "xcodebuild", "test-without-building", "-scheme", "ProxyRelayKit",
+                      "xcodebuild", "test-without-building", "-workspace", ".", "-scheme", "ProxyRelayKit",
                       "-destination", f"platform=iOS Simulator,id={device}",
                       "-derivedDataPath", os.path.join(os.environ["RUNNER_TEMP"], "SimulatorTests"),
                       "-parallel-testing-enabled", "NO", "-only-testing:ProxyRelayKitTests",
@@ -87,7 +96,7 @@ jobs:
 
       - name: Build DocC documentation
         run: |
-          xcodebuild docbuild \
+          xcodebuild docbuild -workspace . \
             -scheme ProxyRelayKit \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath .build/docc \
