@@ -554,6 +554,28 @@ struct RelayControllerTests {
         #expect(failure.output == "unavailable\n")
     }
 
+    @Test @MainActor
+    func deviceListPreservesEachAvailableResultAndCanRefreshAfterFailure() async throws {
+        let host = try #require(try ProxymanAgent.ProxyHost(status: [
+            "proxyListening": true, "livePort": 9090 as NSNumber, "listenOnLocalhostOnly": false,
+            "localIPAddress": "192.0.2.1",
+        ]))
+        let device = USBDevice(id: "a", name: "Phone", proxyAddress: "fd12::2")
+        let model = DevicesModel()
+        await model.refresh(host: { host }, wired: { throw RelayError(message: "USB unavailable") })
+        #expect(model.result?.wifiAddress == "192.0.2.1")
+        #expect(model.errors == ["USB unavailable"])
+        await model.refresh(host: { throw RelayError(message: "Proxyman unavailable") }, wired: { [device] })
+        #expect(model.result?.wifiAddress == nil)
+        #expect(model.result?.devices == [device])
+        #expect(model.errors == ["Proxyman unavailable"])
+        await model.refresh(host: { host }, wired: { [device] })
+        #expect(model.result?.devices == [device])
+        #expect(model.result?.proxymanPort == 9090)
+        #expect(model.errors.isEmpty)
+        #expect(!model.isBusy)
+    }
+
     @Test
     func usbProxyAddressesFollowEachWiredDeviceAndExcludeTheVPN() throws {
         let listing = Data("""

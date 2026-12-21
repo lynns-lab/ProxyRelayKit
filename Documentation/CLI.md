@@ -9,6 +9,9 @@ swift run --package-path Host proxyrelay setup
 swift run --package-path Host proxyrelay devices
 ```
 
+You can also run the same commands using the app executable with `--cli`,
+for example `ProxyRelay.app/Contents/MacOS/ProxyRelay --cli status --json`.
+
 If Proxyman's MCP server is off, turn it on in Proxyman or run `setup` with
 `--enable-mcp`. This keeps the server enabled after teardown.
 

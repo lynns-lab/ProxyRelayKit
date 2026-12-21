@@ -31,12 +31,17 @@ jobs:
       - name: Build for macOS
         run: swift build --package-path Host --build-system swiftbuild --configuration release
 
+      - name: Build the ProxyRelay app
+        run: |
+          xcodebuild build -workspace ProxyRelayKit.xcworkspace -scheme ProxyRelay \
+            -configuration Release -destination 'platform=macOS' -derivedDataPath .build/App
+
       - name: Test the Mac relay and CLI without Proxyman
         working-directory: Host
         run: xcodebuild test -scheme ProxyRelayHost-Package -destination 'platform=macOS'
 
       - name: Run package tests without Proxyman
-        run: xcodebuild test -scheme ProxyRelayKit -destination 'platform=macOS'
+        run: xcodebuild test -workspace . -scheme ProxyRelayKit -destination 'platform=macOS'
 
       - name: Test the SDK in iOS Simulator
         run: |
@@ -47,12 +52,12 @@ jobs:
                      if ".iOS-" in runtime and int(runtime.split(".iOS-")[1].split("-")[0]) >= 17
                      for device in devices[runtime] if "iPhone" in device["deviceTypeIdentifier"]))
           ')
-          xcodebuild test -scheme ProxyRelayKit -destination "platform=iOS Simulator,id=$device" \
+          xcodebuild test -workspace . -scheme ProxyRelayKit -destination "platform=iOS Simulator,id=$device" \
             -only-testing:ProxyRelayKitTests
 
       - name: Build DocC documentation
         run: |
-          xcodebuild docbuild \
+          xcodebuild docbuild -workspace . \
             -scheme ProxyRelayKit \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath .build/docc \

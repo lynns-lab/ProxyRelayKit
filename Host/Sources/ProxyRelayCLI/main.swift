@@ -1,4 +1,4 @@
 import Darwin
-import ProxyRelayHost
+@_spi(AppBootstrap) import ProxyRelayHost
 
 exit(await ProxyRelayCLI.run(Array(CommandLine.arguments.dropFirst())))

@@ -1,20 +1,28 @@
 # ProxyRelayKit
 
-ProxyRelayKit is a Swift package for inspecting iOS Simulator traffic in
-Proxyman while your Mac stays connected to a VPN. Its companion Mac app,
-ProxyRelay, will also help you connect an iPhone or iPad to Proxyman
-without adding the package to your app.
+ProxyRelay lets you inspect traffic from iOS Simulator, iPhone and iPad in
+Proxyman while your Mac stays connected to a VPN. It routes Proxyman's
+outbound TCP connections through a local IPv4 relay.
 
-You can use the [command line](Documentation/CLI.md) while the Mac app is in development.
+## Installation
 
-## Requirements
+You'll need macOS 27 or later, Xcode 27 or later and Proxyman for Mac with
+its bundled CLI and MCP server.
 
-The project targets macOS 27 or later and iOS 17 or later.
+Open [ProxyRelayKit.xcworkspace](ProxyRelayKit.xcworkspace), select
+**ProxyRelay** and run it on **My Mac**. Choose **Set Up Relay**. If the
+MCP server is off, enable it in Proxyman or use the switch in ProxyRelay.
+
+Setup turns off Proxyman's system proxy and launch override. The relay stays
+installed when you quit the app. Choose **Remove Relay** with Proxyman open
+to disconnect it.
 
 ## Documentation
 
-- [ProxyRelayKit overview](Sources/ProxyRelayKit/ProxyRelayKit.docc/ProxyRelayKit.md)
-- [Contributing](CONTRIBUTING.md)
+- [Connect a simulator, iPhone or iPad](Documentation/Setup.md)
+- [Use the Swift SDK](Sources/ProxyRelayKit/ProxyRelayKit.docc/ProxyRelayKit.md)
+- [Use the command line](Documentation/CLI.md)
+- [Contribute](CONTRIBUTING.md)
 
 ## License
 
