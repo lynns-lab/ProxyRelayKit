@@ -85,6 +85,6 @@ import Foundation
                 print("\(device.name)\t\(device.id)\t\(device.proxyAddress ?? "unavailable")")
             }
         }
-        if !errors.isEmpty { throw RelayError(message: errors.joined(separator: "\n")) }
+        if !errors.messages.isEmpty { throw RelayError(message: errors.messages.joined(separator: "\n")) }
     }
 }

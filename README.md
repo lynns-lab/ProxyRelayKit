@@ -10,12 +10,13 @@ You'll need macOS 27 or later, Xcode 27 or later and Proxyman for Mac with
 its bundled CLI and MCP server.
 
 Open [ProxyRelayKit.xcworkspace](ProxyRelayKit.xcworkspace), select
-**ProxyRelay** and run it on **My Mac**. Choose **Set Up Relay**. If the
-MCP server is off, enable it in Proxyman or use the switch in ProxyRelay.
+**ProxyRelay** and run it on **My Mac**. In **Proxyman**, turn on
+**Relay automatically with Proxyman** and choose **Set Up Relay**. If the
+MCP server is off, choose **Enable MCP and Set Up**.
 
 Setup turns off Proxyman's system proxy and launch override. The relay stays
-installed when you quit the app. Choose **Remove Relay** with Proxyman open
-to disconnect it.
+installed when you quit the app. To remove it, leave Proxyman open and
+choose **Remove Relay** below the switch.
 
 ## Documentation
 

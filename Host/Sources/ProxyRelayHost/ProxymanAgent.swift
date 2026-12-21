@@ -61,20 +61,28 @@ enum ProxymanAgent {
         }
 
         func withLock<T>(_ operation: () async throws -> T) async throws -> T {
+            let lock = try await acquireLock()
+            defer { withExtendedLifetime(lock) {} }
+            return try await operation()
+        }
+
+        @concurrent
+        func acquireLock() async throws -> FileHandle {
             // The settings window and the installer are separate processes. A rollback
             // must never remove a registration created by the other one.
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
             guard directory >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
-            defer { close(directory) }
             guard flock(directory, LOCK_EX | LOCK_NB) == 0 else {
-                if errno == EWOULDBLOCK {
+                let failure = errno
+                close(directory)
+                if failure == EWOULDBLOCK {
                     throw RelayError(message: "Another process is configuring the relay. Try again when it finishes.")
                 }
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(failure))
             }
-            return try await operation()
+            return FileHandle(fileDescriptor: directory, closeOnDealloc: true)
         }
 
         func update(_ enabled: Bool, verify: () async throws -> Void = {}) async throws {

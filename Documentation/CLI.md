@@ -53,5 +53,6 @@ swift run --package-path Host proxyrelay teardown
 ```
 
 Teardown disables the relay's External Proxy route and removes the launch
-agent. The system proxy and launch override stay off. Restore your previous
-preferences in Proxyman and remove any manual proxy on your device.
+agent. It leaves the system proxy and launch override unchanged. Restore
+your previous preferences in Proxyman and remove any manual proxy on your
+device.

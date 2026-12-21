@@ -1,12 +1,39 @@
+import AppKit
 import Observation
 import SwiftUI
 
 @MainActor @Observable
 final class DevicesModel {
     private(set) var result: DeviceLookup?
-    private(set) var errors: [String] = []
+    private(set) var errors = DeviceLookup.Errors()
     private(set) var isBusy = false
-    private(set) var copyMessage: String?
+    private(set) var copying = Set<USBDevice.ID?>()
+    private(set) var copyErrors: [USBDevice.ID?: String] = [:]
+
+    func copy(
+        _ value: String, to device: USBDevice?,
+        write: (USBDevice, String) async throws -> Void = { try await $0.copyToPasteboard($1) }
+    ) async -> Bool {
+        let id = device?.id
+        guard copying.insert(id).inserted else { return false }
+        defer { copying.remove(id) }
+        copyErrors[id] = nil
+        do {
+            if let device {
+                try await write(device, value)
+            } else {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                guard pasteboard.setString(value, forType: .string) else {
+                    throw RelayError(message: "Could not copy to the Mac clipboard.")
+                }
+            }
+            return true
+        } catch {
+            copyErrors[id] = error.localizedDescription
+            return false
+        }
+    }
 
     func refresh(
         host: @Sendable () async throws -> ProxymanAgent.ProxyHost? = ProxymanAgent.currentHost,
@@ -15,85 +42,163 @@ final class DevicesModel {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        copyMessage = nil
         (result, errors) = await DeviceLookup.read(host: host, wired: wired)
-    }
-
-    func copy(_ address: String, to device: USBDevice) async {
-        guard !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            try await device.copyToPasteboard(address)
-            copyMessage = "Copied the server address to \(device.name)."
-        } catch {
-            copyMessage = error.localizedDescription
-        }
     }
 }
 
 /// Wi-Fi and wired server addresses for the device's manual HTTP proxy.
 @_spi(AppBootstrap) public struct DevicesView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = DevicesModel()
+    private let model: DevicesModel
 
-    public init() {}
+    public init(delegate: ProxyRelayDelegate) {
+        model = delegate.devices
+    }
 
     public var body: some View {
         Form {
-            Section {
-                HStack {
-                    Label("Wi-Fi Proxy", systemImage: "wifi").font(.headline)
-                    Spacer()
-                    if model.isBusy { ProgressView().controlSize(.small) }
-                    Button("Refresh", systemImage: "arrow.clockwise") {
-                        Task { await model.refresh() }
-                    }
-                    .keyboardShortcut("r")
+            Section("Proxyman") {
+                if let error = model.errors.host {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                } else if let port = model.result?.proxymanPort {
+                    DeviceProxySettings(model: model, address: model.result?.wifiAddress, port: port, device: nil)
+                } else if model.isBusy {
+                    ProgressView("Checking Proxyman").controlSize(.small)
+                } else {
+                    Text("Open Proxyman and refresh to see its address and port.").foregroundStyle(.secondary)
                 }
-                LabeledContent("Server", value: model.result?.wifiAddress ?? "Unavailable")
-                LabeledContent("Port", value: model.result?.proxymanPort?.description ?? "Unavailable")
-                if !model.errors.isEmpty {
-                    Label(model.errors.joined(separator: "\n"), systemImage: "exclamationmark.triangle")
-                } else if let result = model.result, result.proxymanPort == nil {
-                    Text("Open Proxyman and refresh to see its address and port.")
-                }
-            } footer: {
-                Text("On your iPhone or iPad, open Settings → Wi-Fi, tap the info button next to your network, then choose Configure Proxy → Manual.")
             }
+            DeviceProxyGuide()
             Section {
-                if let result = model.result {
-                    if result.devices.isEmpty {
-                        Text("Connect your device by USB and refresh. Xcode must be able to see the device.")
-                            .foregroundStyle(.secondary)
+                if let error = model.errors.wired {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                } else if let devices = model.result?.devices {
+                    if devices.isEmpty {
+                        Text("No devices connected.").foregroundStyle(.secondary)
                     }
-                    ForEach(result.devices) { device in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(device.name, systemImage: device.symbol).font(.headline)
-                            if let address = device.proxyAddress {
-                                Text(address).monospaced()
-                                Button("Copy Server to Device", systemImage: "doc.on.doc") {
-                                    Task { await model.copy(address, to: device) }
-                                }
-                                .disabled(result.proxymanPort == nil)
-                            } else {
-                                Text("No wired address yet. Check the connection in Xcode, then refresh.")
-                            }
-                        }
+                    ForEach(devices) { device in
+                        Label(device.name, systemImage: device.symbol)
+                        DeviceProxySettings(model: model, address: device.proxyAddress, port: model.result?.proxymanPort, device: device)
                     }
-                    if let message = model.copyMessage { Text(message) }
+                } else {
+                    ProgressView("Checking devices").controlSize(.small)
                 }
             } header: {
-                Text("Wired Devices")
+                Text("Connected USB Devices")
             } footer: {
-                Text("For a wired device, use its server address with the same Proxyman port. Turn off the device proxy when you finish.")
+                Text("If your device can’t reach the Mac over Wi-Fi, connect it by USB and use the address shown here. Copy buttons in this section send values to the device.")
             }
         }
-        .formStyle(.grouped)
-        .textSelection(.enabled)
         .disabled(model.isBusy)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                    .disabled(model.isBusy)
+                    .keyboardShortcut("r")
+            }
+        }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.refresh() }
         }
+    }
+}
+
+private struct DeviceProxyGuide: View {
+    var body: some View {
+        Section {
+            HStack(alignment: .top, spacing: 12) {
+                Step(title: "1. Settings → Wi-Fi", image: "wifi-settings",
+                     instruction: "Tap ⓘ next to your Wi-Fi network.")
+                Step(title: "2. Configure Proxy", image: "wifi-proxy",
+                     instruction: "Scroll down and tap Configure Proxy.")
+                Step(title: "3. Manual", image: "manual-proxy",
+                     instruction: "Note the old settings, enter the server and port, then tap Save.")
+            }
+        } header: {
+            Text("Set Up the Wi-Fi Proxy")
+        } footer: {
+            Text("Restore the device’s previous proxy settings when you finish.")
+        }
+    }
+
+    private struct Step: View {
+        let title: String
+        let image: String
+        let instruction: String
+        @State private var enlarged = false
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.headline)
+                if let screenshot = Bundle.module.image(forResource: image) {
+                    let preview = Image(nsImage: screenshot).resizable().scaledToFit()
+                    Button {
+                        enlarged = true
+                    } label: {
+                        preview.clipShape(.rect(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Enlarge \(title)")
+                    .help("Click to enlarge")
+                    .popover(isPresented: $enlarged) {
+                        preview.frame(maxWidth: 350, maxHeight: 540)
+                            .accessibilityLabel(instruction)
+                    }
+                }
+                Text(instruction).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct DeviceProxySettings: View {
+    let model: DevicesModel
+    let address: String?
+    let port: UInt16?
+    let device: USBDevice?
+    private var destination: String { device?.name ?? "Mac" }
+    @State private var copiedValue: String?
+
+    var body: some View {
+        Group {
+            if let address, !address.isEmpty {
+                row("Server", value: address)
+            } else if device != nil {
+                Text("Select the device in Xcode, then refresh.").foregroundStyle(.secondary)
+            } else {
+                LabeledContent("Server", value: "Unavailable")
+            }
+            if let port { row("Port", value: String(port)) }
+            if let copyError = model.copyErrors[device?.id] {
+                Text(copyError).foregroundStyle(.red).textSelection(.enabled)
+            }
+        }
+        .task(id: copiedValue) {
+            guard copiedValue != nil else { return }
+            do { try await Task.sleep(for: .seconds(2)) }
+            catch { return }
+            copiedValue = nil
+        }
+    }
+
+    private func row(_ field: String, value: String) -> some View {
+        HStack {
+            Text(field)
+            Spacer()
+            Text(value).monospaced().foregroundStyle(.secondary).textSelection(.enabled)
+            Button("Copy \(field) to \(destination)", systemImage: copiedValue == value ? "checkmark" : "doc.on.doc") {
+                copiedValue = nil
+                Task {
+                    if await model.copy(value, to: device) { copiedValue = value }
+                }
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .help("Copy \(field) to \(destination)")
+            .disabled(model.copying.contains(device?.id))
+        }
+        .accessibilityElement(children: .contain)
     }
 }

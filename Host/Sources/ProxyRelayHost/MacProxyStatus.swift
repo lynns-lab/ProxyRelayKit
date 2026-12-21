@@ -1,4 +1,5 @@
 import Foundation
+import Network
 @_spi(ProxyRelayHost) import ProxyRelayKit
 import SystemConfiguration
 
@@ -38,7 +39,16 @@ struct MacProxyStatus: Encodable {
     enum Route: String, Encodable {
         case inactive, paused, proxyRelay, conflict
 
-        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool) {
+        static func settings(enabled: Bool) -> [String: Any] {
+            var settings: [String: Any] = ["kind": "socks", "enabled": enabled, "is_feature_enabled": enabled]
+            if enabled {
+                settings["host"] = "127.0.0.1"
+                settings["port"] = Int(IPv4Proxy.port.rawValue)
+            }
+            return settings
+        }
+
+        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool, conflictingSOCKSHost: String?) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
                   let bypass = external["bypass_host"] as? String,
@@ -52,12 +62,28 @@ struct MacProxyStatus: Encodable {
             let other = ["http", "https", "pac"].contains { key in
                 (external[key] as? [String: Any])?["isEnabled"] as? Bool != false
             }
-            let ours = host == "127.0.0.1" && port == Int(IPv4Proxy.port.rawValue)
+            let relayPort = port == Int(IPv4Proxy.port.rawValue)
+            let ours = host == "127.0.0.1" && relayPort
             if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
-                return (.conflict, enabled && active && ours)
+                return (.conflict, enabled && active && ours, enabled && active && relayPort ? host : nil)
             }
-            if active && ours { return (enabled ? .proxyRelay : .paused, enabled) }
-            return (.inactive, false)
+            if active && ours { return (enabled ? .proxyRelay : .paused, enabled, nil) }
+            return (.inactive, false, nil)
+        }
+
+        // Only the exact SOCKS configuration can be disconnected automatically.
+        // Another hostname may reach this listener through Proxyman’s own resolver.
+        static func targetsManualRelay(_ external: [String: Any]) throws -> Bool {
+            let settings = try read(external)
+            guard let host = settings.conflictingSOCKSHost else { return settings.targetsRelay }
+            let ipv6 = IPv6Address(host)
+            if let ipv6, !ipv6.isIPv4Mapped { return false }
+            // macOS can connect an unspecified IPv4 destination to the loopback listener.
+            if let address = IPv4Address(host) ?? ipv6?.asIPv4,
+               address.rawValue != IPv4Address.loopback.rawValue, address.rawValue != IPv4Address.any.rawValue {
+                return false
+            }
+            throw RelayError(message: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
         }
     }
 
@@ -165,10 +191,7 @@ struct MacProxyStatus: Encodable {
             let latest = try await read()
             try latest.checkListener()
             guard latest.externalProxy != .proxyRelay else { return }
-            try write("set_external_proxy", [
-                "kind": "socks", "host": "127.0.0.1", "port": Int(IPv4Proxy.port.rawValue),
-                "enabled": true, "is_feature_enabled": true
-            ])
+            try write("set_external_proxy", Route.settings(enabled: true))
         }
     }
 }

@@ -10,7 +10,11 @@ let package = Package(
     ],
     dependencies: [.package(name: "ProxyRelayKit", path: "..")],
     targets: [
-        .target(name: "ProxyRelayHost", dependencies: ["ProxyRelayKit"]),
+        .target(
+            name: "ProxyRelayHost",
+            dependencies: ["ProxyRelayKit"],
+            resources: [.process("Resources")]
+        ),
         .executableTarget(name: "ProxyRelayCLI", dependencies: ["ProxyRelayHost"]),
         .testTarget(name: "ProxyRelayHostTests", dependencies: ["ProxyRelayHost", "ProxyRelayKit"]),
     ]

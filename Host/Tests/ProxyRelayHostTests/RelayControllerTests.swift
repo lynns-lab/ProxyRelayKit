@@ -167,16 +167,20 @@ struct RelayControllerTests {
             case "get_settings":
                 return ["settings": [["key": "proxy.override_system_proxy_at_launch", "value": overrideAtLaunch ?? override]]]
             case "get_external_proxy":
-                let disabled = ["isEnabled": false]
-                return [
-                    "is_enabled": !host.isEmpty && !paused, "include_host": "", "bypass_host": "",
-                    "http": disabled, "https": disabled, "pac": disabled,
-                    "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
-                ]
+                return externalProxy(host: host, paused: paused)
             default:
                 throw RelayError(message: name)
             }
         }
+    }
+
+    private func externalProxy(host: String, paused: Bool = false) -> [String: Any] {
+        let disabled = ["isEnabled": false]
+        return [
+            "is_enabled": !host.isEmpty && !paused, "include_host": "", "bypass_host": "",
+            "http": disabled, "https": disabled, "pac": disabled,
+            "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
+        ]
     }
 
     @Test
@@ -572,9 +576,200 @@ struct RelayControllerTests {
             return ready
         }
         #expect(model.status?.ready == true)
+        #expect(model.snapshot == RelaySnapshot(registered: true, proxymanRunning: true, port: 9090, systemProxy: false))
         #expect(model.changeError == "Could not restore the relay")
         await model.perform(.setup) { _, _ in ready }
         #expect(model.changeError == nil)
+    }
+
+    @Test(arguments: [RelayController.Action.setup, .teardown]) @MainActor
+    func confirmedChangesSupersedeAnInFlightStatusCheck(action: RelayController.Action) async throws {
+        let model = RelayModel()
+        let ready = try proxyStatus(host: "127.0.0.1")
+        let stopped = try proxyStatus(publishedPort: nil, registered: false)
+        let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false))
+        await model.perform(.status, registration: registration) { _, _ in
+            await model.perform(action, registration: registration) { _, _ in
+                action == .setup ? ready : stopped
+            }
+            return action == .setup ? stopped : ready
+        }
+        #expect(model.automatic == (action == .setup))
+        #expect(model.status?.ready == (action == .setup))
+        #expect(model.operation == nil)
+    }
+
+    @Test @MainActor
+    func automaticModeIncludesAnAgentThatOutlivedItsPlist() async throws {
+        let model = RelayModel()
+        let status = try proxyStatus(host: "127.0.0.1", registered: false)
+        for loaded in [true, false] {
+            let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: loaded))
+            await model.perform(.status, registration: registration) { _, _ in status }
+            #expect(model.automatic == loaded)
+            #expect(model.snapshot?.registered == false)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStartupHonorsTheAutomaticInstallationLock() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let registration = ProxymanAgent.Registration(library: library, applicationSupport: library)
+        let lock = try await registration.acquireLock()
+        defer { withExtendedLifetime(lock) {} }
+        let manual = ManualRelayModel()
+        manual.start(registration: registration)
+        await manual.stop(targetsRelay: {
+            Issue.record("An unsuccessful bind cannot own the existing External Proxy route")
+            return true
+        })
+        #expect(!manual.needsCleanup)
+        #expect(!manual.isActive)
+        #expect(manual.connectionError?.contains("Another process") == true)
+    }
+
+    @Test @MainActor
+    func immediateStopChecksTheRouteBeforeReadiness() async {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        var checked = false
+        await manual.stop(targetsRelay: {
+            #expect(manual.isListening)
+            checked = true
+            return true
+        })
+        #expect(checked)
+        #expect(manual.needsCleanup)
+        await manual.stop(manuallyRestored: true)
+        #expect(!manual.inUse)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true]) @MainActor
+    func manualRelayStaysAvailableUntilCleanupSucceeds(timeout: Bool) async throws {
+        let model = RelayModel()
+        let manual = model.manual
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        let port = try #require(manual.listeningPort)
+        await model.perform(.setup) { _, _ in
+            Issue.record("Automatic setup would compete with the manual listener.")
+            return try proxyStatus()
+        }
+
+        var host = ""
+        var changes = [Bool]()
+        func setRoute(_ enabled: Bool) async throws {
+            try RelayController.configureManualRoute(enabled: enabled) { name, arguments in
+                if name == "get_external_proxy" { return externalProxy(host: host) }
+                #expect(name == "set_external_proxy")
+                #expect(arguments["kind"] as? String == "socks")
+                #expect(arguments["is_feature_enabled"] as? Bool == enabled)
+                #expect(arguments["enabled"] as? Bool == enabled)
+                changes.append(enabled)
+                if changes == [true, false] { throw POSIXError(.ECONNREFUSED) }
+                if enabled && timeout { throw POSIXError(.ETIMEDOUT) }
+                host = arguments["host"] as? String ?? ""
+                return [:]
+            }
+        }
+
+        await manual.enableExternalProxy(setRoute: setRoute)
+        #expect(manual.needsCleanup)
+        #expect((manual.error != nil) == timeout)
+        if timeout {
+            await manual.enableExternalProxy(setRoute: setRoute)
+            #expect(changes == [true])
+            await manual.stop(targetsRelay: { false }, setRoute: setRoute)
+            #expect(manual.isListening)
+            #expect(manual.needsCleanup)
+            #expect(changes == [true])
+            host = "127.0.0.1"
+        }
+        await manual.stop(targetsRelay: { host == "127.0.0.1" }, setRoute: setRoute)
+        #expect(manual.needsCleanup)
+        #expect(manual.error != nil)
+        await manual.enableExternalProxy { _ in Issue.record("Unconfirmed disable must finish first") }
+        let warning = try #require(manual.error)
+        let incomplete = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
+        try await incomplete.send(Data([5]), endOfStream: true)
+        while manual.connectionError == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(manual.error == warning)
+        let client = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
+        try await client.send(Data([5, 1, 0]))
+        #expect(try await client.receive(exactly: 2).content == Data([5, 0]))
+        await manual.stop(setRoute: setRoute)
+        #expect(changes == [true, false, false])
+        #expect(!manual.inUse)
+        #expect(manual.error == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStopDetectsAProxyConfiguredOutsideTheApp() async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: "127.0.0.1"))
+        }) { _ in Issue.record("Unexpected change before confirmation") }
+        #expect(manual.needsCleanup)
+        #expect(manual.isListening)
+        await manual.stop(manuallyRestored: true, setRoute: { _ in
+            Issue.record("Unexpected change after manual cleanup")
+        })
+        #expect(!manual.inUse)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func manualStopRetriesAnUnavailableProxyWithoutWritingSettings() async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: { throw POSIXError(.ECONNREFUSED) }) { _ in
+            Issue.record("Unexpected change when Proxyman is unavailable")
+        }
+        #expect(manual.inspectionFailed)
+        #expect(manual.isListening)
+        await manual.stop(targetsRelay: { false }) { _ in Issue.record("Unexpected change after retry") }
+        #expect(!manual.inUse)
+        #expect(manual.error == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        "localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test", "0.0.0.0", "::ffff:0.0.0.0",
+        "127.0.0.1%lo0", "::ffff:127.0.0.1%lo0", "0.0.0.0%lo0"
+    ]) @MainActor
+    func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) async throws {
+        let manual = ManualRelayModel()
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: host))
+        }) { _ in Issue.record("Unexpected change to an external proxy") }
+        #expect(manual.inspectionFailed)
+        #expect(!manual.needsCleanup)
+        #expect(!manual.canApply)
+        #expect(manual.isListening)
+        await manual.stop(targetsRelay: {
+            try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: host, paused: true))
+        }) { _ in Issue.record("Unexpected change after disconnecting in Proxyman") }
+        #expect(!manual.inUse)
+    }
+
+    @Test
+    func manualRelayLeavesOtherProxyDestinationsAlone() throws {
+        #expect(try !MacProxyStatus.Route.targetsManualRelay(externalProxy(host: "192.0.2.1")))
+        for enabled in [true, false] {
+            #expect(throws: RelayError.self) {
+                try RelayController.configureManualRoute(enabled: enabled) { name, _ in
+                    #expect(name == "get_external_proxy")
+                    return externalProxy(host: "192.0.2.1")
+                }
+            }
+        }
     }
 
     @Test @MainActor
@@ -587,16 +782,39 @@ struct RelayControllerTests {
         let model = DevicesModel()
         await model.refresh(host: { host }, wired: { throw RelayError(message: "USB unavailable") })
         #expect(model.result?.wifiAddress == "192.0.2.1")
-        #expect(model.errors == ["USB unavailable"])
+        #expect(model.errors.wired == "USB unavailable")
         await model.refresh(host: { throw RelayError(message: "Proxyman unavailable") }, wired: { [device] })
         #expect(model.result?.wifiAddress == nil)
         #expect(model.result?.devices == [device])
-        #expect(model.errors == ["Proxyman unavailable"])
+        #expect(model.errors.host == "Proxyman unavailable")
         await model.refresh(host: { host }, wired: { [device] })
         #expect(model.result?.devices == [device])
         #expect(model.result?.proxymanPort == 9090)
-        #expect(model.errors.isEmpty)
+        #expect(model.errors.messages.isEmpty)
         #expect(!model.isBusy)
+    }
+
+    @Test @MainActor
+    func deviceCopiesRemainExclusivePerDeviceAcrossRefreshes() async {
+        let model = DevicesModel()
+        let phone = USBDevice(id: "a", name: "Phone", proxyAddress: "fd12::2")
+        let tablet = USBDevice(id: "b", name: "Tablet", proxyAddress: "fd13::2")
+        let copied = await model.copy("9090", to: phone) { device, value in
+            #expect(device == phone && value == "9090")
+            await model.refresh(host: { nil }, wired: { [phone, tablet] })
+            #expect(model.copying.contains(phone.id))
+            let duplicate = await model.copy("fd12::2", to: phone) { _, _ in Issue.record("Overlapping copy") }
+            #expect(!duplicate)
+            let other = await model.copy("9090", to: tablet) { _, _ in throw RelayError(message: "Unavailable") }
+            #expect(!other)
+        }
+        #expect(copied)
+        #expect(model.copying.isEmpty)
+        #expect(model.copyErrors[phone.id] == nil)
+        #expect(model.copyErrors[tablet.id] == "Unavailable")
+        let retry = await model.copy("9090", to: tablet) { _, _ in }
+        #expect(retry)
+        #expect(model.copyErrors.isEmpty)
     }
 
     @Test

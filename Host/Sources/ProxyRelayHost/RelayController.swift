@@ -99,6 +99,61 @@ enum RelayController {
         }
     }
 
+    struct UnconfirmedRoute: LocalizedError {
+        let cause: Error
+        var errorDescription: String? {
+            "Could not confirm the External Proxy change. \(cause.localizedDescription)"
+        }
+    }
+
+    @concurrent
+    static func targetsManualRelay() async throws -> Bool {
+        guard let app = ProxymanAgent.runningApp else {
+            throw RelayError(message: "Open Proxyman to check its saved External Proxy settings.")
+        }
+        let bridge = try ProxymanBridge(app: app)
+        defer { bridge.close() }
+        return try MacProxyStatus.Route.targetsManualRelay(bridge.call("get_external_proxy"))
+    }
+
+    @concurrent
+    static func setManualRoute(enabled: Bool) async throws {
+        guard let app = ProxymanAgent.runningApp else {
+            throw RelayError(message: "Open Proxyman and try again.")
+        }
+        try await ProxymanAgent.registration.withLock {
+            let bridge = try ProxymanBridge(app: app)
+            defer { bridge.close() }
+            try configureManualRoute(enabled: enabled, call: bridge.call)
+        }
+    }
+
+    static func configureManualRoute(
+        enabled: Bool, call: (String, [String: Any]) throws -> [String: Any]
+    ) throws {
+        typealias Route = MacProxyStatus.Route
+        func read() throws -> Route {
+            let external = try call("get_external_proxy", [:])
+            let settings = try Route.read(external)
+            return settings.route
+        }
+        let current = try read()
+        guard current != .conflict else {
+            throw RelayError(message: "Another External Proxy configuration is in use. Review it in Proxyman.")
+        }
+        let destination: Route = enabled ? .proxyRelay : .inactive
+        guard current != destination else { return }
+        do {
+            _ = try call("set_external_proxy", Route.settings(enabled: enabled))
+            guard try read() == destination else {
+                throw RelayError(message: "Check the SOCKS settings in Proxyman.")
+            }
+        } catch {
+            // Proxyman can save the route before it acknowledges the write.
+            throw UnconfirmedRoute(cause: error)
+        }
+    }
+
     static func configureRelay(
         _ initial: MacProxyStatus, registration: ProxymanAgent.Registration, removing: Bool,
         read: () async throws -> MacProxyStatus, write: (String, [String: Any]) throws -> Void
@@ -113,9 +168,7 @@ enum RelayController {
                     throw RelayError(message: "External Proxy changed while checking the relay. Review the settings and try again.")
                 }
                 if current.usesRelay {
-                    try write("set_external_proxy", [
-                        "kind": "socks", "enabled": false, "is_feature_enabled": false
-                    ])
+                    try write("set_external_proxy", MacProxyStatus.Route.settings(enabled: false))
                     changes.append("External Proxy")
                     current = try await read()
                     guard current.externalProxy == .inactive else {
