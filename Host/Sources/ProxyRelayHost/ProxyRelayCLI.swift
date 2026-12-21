@@ -27,7 +27,7 @@ package enum ProxyRelayCLI {
     package static func run(_ arguments: [String]) async -> Int32 {
         let machine = arguments.contains("--json")
         do {
-            if arguments == ["--follow-proxyman"] {
+            if ProcessInfo.processInfo.environment[ProxymanAgent.agentEnvironmentKey] == "1" {
                 try await ProxymanAgent.follow()
                 return 0
             }

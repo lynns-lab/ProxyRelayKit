@@ -27,6 +27,7 @@ enum ProxymanAgent {
     static var runningApp: URL? {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.proxyman.NSProxy").first?.bundleURL
     }
+    static let agentEnvironmentKey = "PROXYRELAY_LAUNCH_AGENT"
     static let registration = Registration()
     static let settingsURL = registration.settingsURL
 
@@ -219,7 +220,8 @@ enum ProxymanAgent {
         private func jobData(executable: URL) throws -> Data {
             let properties: [String: Any] = [
                 "Label": label, "KeepAlive": true, "StandardErrorPath": logURL.path,
-                "ProgramArguments": [executable.path, "--follow-proxyman"]
+                "ProgramArguments": [executable.path],
+                "EnvironmentVariables": [agentEnvironmentKey: "1"]
             ]
             return try PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
         }

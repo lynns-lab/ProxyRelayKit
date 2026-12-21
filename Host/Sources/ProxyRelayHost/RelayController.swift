@@ -179,7 +179,7 @@ enum RelayController {
                     rollbackRegistration = false
                     if (error as? POSIXError)?.code != .ETIMEDOUT {
                         let failure = error
-                        do { rollbackRegistration = try await read().externalProxy == .inactive }
+                        do { rollbackRegistration = try await read().routeDisabled }
                         catch {
                             throw RelayError(message: "\(failure.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
                         }
@@ -192,7 +192,7 @@ enum RelayController {
             rollbackRegistration = false
             let result = try await read()
             guard result.ready else {
-                if result.externalProxy == .inactive {
+                if result.routeDisabled {
                     rollbackRegistration = newRegistration
                     changes.removeAll { $0 == "set_external_proxy" }
                 }

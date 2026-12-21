@@ -7,6 +7,7 @@ import Testing
 @_spi(ProxyRelayHost) import ProxyRelayKit
 @testable import ProxyRelayHost
 
+@Suite(.serialized)
 struct RelayControllerTests {
     @Test
     func concurrentRegistrationLeavesTheCurrentJobAlone() async throws {
@@ -368,7 +369,9 @@ struct RelayControllerTests {
         }
         #expect(try Data(contentsOf: registration.bundle) == oldBuild)
         let job = try PropertyListSerialization.propertyList(from: Data(contentsOf: registration.plist), format: nil)
-        #expect((job as? [String: Any])?["ProgramArguments"] as? [String] == [registration.bundle.path, "--follow-proxyman"])
+        let properties = try #require(job as? [String: Any])
+        #expect(properties["ProgramArguments"] as? [String] == [registration.bundle.path])
+        #expect(properties["EnvironmentVariables"] as? [String: String] == [ProxymanAgent.agentEnvironmentKey: "1"])
         #expect(commands.calls.withLock { $0.suffix(2) == ["bootout", "bootstrap"] })
     }
 
@@ -452,8 +455,8 @@ struct RelayControllerTests {
 
     enum RouteFailure: CaseIterable { case rejected, timeout, unchanged }
 
-    @Test(arguments: RouteFailure.allCases)
-    func failedRouteWriteKeepsANewRelayOnlyIfTheOutcomeIsUncertain(failure: RouteFailure) async throws {
+    @Test(arguments: RouteFailure.allCases, [false, true])
+    func failedRouteWriteKeepsANewRelayOnlyIfTheOutcomeIsUncertain(failure: RouteFailure, paused: Bool) async throws {
         let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: library) }
         let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
@@ -463,8 +466,9 @@ struct RelayControllerTests {
             try IPv4Proxy.checkAvailable(on: .any)
         }
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
-        let initial = try proxyStatus(publishedPort: nil, registered: false)
-        let inactive = try proxyStatus()
+        let host = paused ? "127.0.0.1" : ""
+        let initial = try proxyStatus(host: host, publishedPort: nil, registered: false, paused: paused)
+        let inactive = try proxyStatus(host: host, paused: paused)
         await #expect(throws: RelayError.self) {
             _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
                                                        read: { inactive }) { name, _ in

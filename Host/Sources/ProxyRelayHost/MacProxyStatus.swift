@@ -124,6 +124,8 @@ struct MacProxyStatus: Encodable {
         }
     }
 
+    var routeDisabled: Bool { externalProxy == .inactive || externalProxy == .paused }
+
     var usesRelay: Bool { externalProxy == .proxyRelay || externalProxy == .paused }
 
     func shouldRemoveRelay(_ registration: ProxymanAgent.Registration) throws -> Bool {
