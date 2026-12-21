@@ -187,9 +187,15 @@ enum RelayController {
                 }
                 throw error
             }
+            // Keep a listener for an uncertain write, but undo a confirmed failure.
+            let newRegistration = rollbackRegistration
             rollbackRegistration = false
             let result = try await read()
             guard result.ready else {
+                if result.externalProxy == .inactive {
+                    rollbackRegistration = newRegistration
+                    changes.removeAll { $0 == "set_external_proxy" }
+                }
                 throw RelayError(message: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
             }
             return result

@@ -82,11 +82,7 @@ enum ProxymanAgent {
             var backedUp = false
             var job: Data?
             if enabled {
-                let properties: [String: Any] = [
-                    "Label": label, "KeepAlive": true, "StandardErrorPath": logURL.path,
-                    "ProgramArguments": [try installedExecutable().path, "--follow-proxyman"]
-                ]
-                job = try PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
+                job = try jobData(executable: installedExecutable())
                 for directory in [plist.deletingLastPathComponent(), logURL.deletingLastPathComponent()] {
                     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                             attributes: [.posixPermissions: 0o700])
@@ -131,9 +127,14 @@ enum ProxymanAgent {
                         try removeIfPresent(bundle)
                         if backedUp { try FileManager.default.moveItem(at: backup, to: bundle) }
                         if jobChanged { try writeJob(previousJob) }
-                        if wasLoaded { try start() }
-                    } else if wasLoaded, try !isLoaded() {
-                        // launchd can finish a bootout after launchctl times out.
+                    }
+                    // launchd can finish a bootout after launchctl times out.
+                    if wasLoaded, try replacing || !isLoaded() {
+                        if previousJob == nil {
+                            // A job can stay loaded after its plist has been removed.
+                            let executable = Bundle(url: bundle)?.executableURL ?? bundle
+                            try writeJob(jobData(executable: executable))
+                        }
                         try start()
                     }
                 } catch {
@@ -213,6 +214,14 @@ enum ProxymanAgent {
         private func contents(of url: URL) throws -> Data? {
             do { return try Data(contentsOf: url) }
             catch CocoaError.fileReadNoSuchFile { return nil }
+        }
+
+        private func jobData(executable: URL) throws -> Data {
+            let properties: [String: Any] = [
+                "Label": label, "KeepAlive": true, "StandardErrorPath": logURL.path,
+                "ProgramArguments": [executable.path, "--follow-proxyman"]
+            ]
+            return try PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
         }
 
         private func writeJob(_ job: Data?) throws {
@@ -297,7 +306,13 @@ enum ProxymanAgent {
         mutating func refresh(
             for app: NSRunningApplication?, read: (NSRunningApplication) async throws -> RelaySettings?
         ) async throws {
-            if let app, application == app, try RelaySettings.current(at: url) != nil { return }
+            if let app, application == app {
+                do {
+                    if try RelaySettings.current(at: url) != nil { return }
+                } catch is DecodingError {
+                    // Only the live agent can reconstruct its own damaged publication.
+                }
+            }
             // Releasing the lock expires discovery without unlinking a different publisher.
             try file?.close()
             file = nil

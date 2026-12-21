@@ -111,18 +111,25 @@ struct RelayControllerTests {
         try FileManager.default.removeItem(at: url)
     }
 
-    @Test(arguments: [false, true]) @MainActor
-    func runningSessionRepublishesSettingsAndExpiresOnQuit(replaced: Bool) async throws {
+    enum FileChange: CaseIterable { case removed, replaced, truncated }
+
+    @Test(arguments: FileChange.allCases) @MainActor
+    func runningSessionRepublishesSettingsAndExpiresOnQuit(change: FileChange) async throws {
         let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         let settings = RelaySettings(port: 9090, certificate: Data([1]))
         var publication = ProxymanAgent.Publication(url: url)
         try await publication.refresh(for: .current) { _ in settings }
         try await publication.refresh(for: .current) { _ in throw POSIXError(.EIO) }
-        if replaced {
-            try Data(contentsOf: url).write(to: url, options: .atomic)
-        } else {
+        switch change {
+        case .removed:
             try FileManager.default.removeItem(at: url)
+        case .replaced:
+            try Data(contentsOf: url).write(to: url, options: .atomic)
+        case .truncated:
+            let file = try FileHandle(forWritingTo: url)
+            try file.truncate(atOffset: 0)
+            try file.close()
         }
         try await publication.refresh(for: .current) { _ in settings }
         #expect(try RelaySettings.current(at: url) == settings)
@@ -360,6 +367,8 @@ struct RelayControllerTests {
                 read: { throw POSIXError(.EIO) }, write: { _, _ in Issue.record("Unexpected change") })
         }
         #expect(try Data(contentsOf: registration.bundle) == oldBuild)
+        let job = try PropertyListSerialization.propertyList(from: Data(contentsOf: registration.plist), format: nil)
+        #expect((job as? [String: Any])?["ProgramArguments"] as? [String] == [registration.bundle.path, "--follow-proxyman"])
         #expect(commands.calls.withLock { $0.suffix(2) == ["bootout", "bootstrap"] })
     }
 
@@ -441,8 +450,10 @@ struct RelayControllerTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func failedRouteWriteKeepsANewRelayOnlyIfTheOutcomeIsUncertain(timeout: Bool) async throws {
+    enum RouteFailure: CaseIterable { case rejected, timeout, unchanged }
+
+    @Test(arguments: RouteFailure.allCases)
+    func failedRouteWriteKeepsANewRelayOnlyIfTheOutcomeIsUncertain(failure: RouteFailure) async throws {
         let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: library) }
         let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
@@ -458,11 +469,14 @@ struct RelayControllerTests {
             _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
                                                        read: { inactive }) { name, _ in
                 #expect(name == "set_external_proxy")
-                if timeout { throw POSIXError(.ETIMEDOUT) }
-                throw RelayError(message: "Setting rejected")
+                switch failure {
+                case .timeout: throw POSIXError(.ETIMEDOUT)
+                case .rejected: throw RelayError(message: "Setting rejected")
+                case .unchanged: return
+                }
             }
         }
-        #expect(commands.calls.withLock { $0.contains("bootout") } == !timeout)
+        #expect(commands.calls.withLock { $0.contains("bootout") } == (failure != .timeout))
     }
 
     @Test
