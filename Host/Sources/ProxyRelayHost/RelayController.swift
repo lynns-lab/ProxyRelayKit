@@ -171,7 +171,7 @@ enum RelayController {
                         pendingError = RelayError(message: "\(original.localizedDescription) Could not recheck External Proxy. \(error.localizedDescription)")
                         return
                     }
-                    if current.routeDisabled { throw original }
+                    if current.targetsRelay == false { throw original }
                     pendingError = original
                     return
                 }
@@ -182,7 +182,7 @@ enum RelayController {
                 }
                 guard !current.ready else { return }
                 let failure = RelayError(message: "Could not verify the connection. Run proxyrelay status --json to check the settings.")
-                if current.routeDisabled {
+                if current.targetsRelay == false {
                     changes.removeAll { $0 == "set_external_proxy" }
                     throw failure
                 }

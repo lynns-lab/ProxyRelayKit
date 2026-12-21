@@ -38,7 +38,7 @@ struct MacProxyStatus: Encodable {
     enum Route: String, Encodable {
         case inactive, paused, proxyRelay, conflict
 
-        init(external: [String: Any]) throws {
+        static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
                   let bypass = external["bypass_host"] as? String,
@@ -54,12 +54,10 @@ struct MacProxyStatus: Encodable {
             }
             let ours = host == "127.0.0.1" && port == Int(IPv4Proxy.port.rawValue)
             if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
-                self = .conflict
-            } else if active && ours {
-                self = enabled ? .proxyRelay : .paused
-            } else {
-                self = .inactive
+                return (.conflict, enabled && active && ours)
             }
+            if active && ours { return (enabled ? .proxyRelay : .paused, enabled) }
+            return (.inactive, false)
         }
     }
 
@@ -73,6 +71,7 @@ struct MacProxyStatus: Encodable {
     let proxymanSystemProxy: Bool?
     let overrideAtLaunch: Bool?
     let externalProxy: Route?
+    let targetsRelay: Bool?
     var relayListening: Bool {
         registered && proxymanRunning && !certificateChanged && proxymanPort != nil && publishedProxymanPort == proxymanPort
     }
@@ -96,6 +95,7 @@ struct MacProxyStatus: Encodable {
             proxymanSystemProxy = nil
             overrideAtLaunch = nil
             externalProxy = nil
+            targetsRelay = nil
             return
         }
         let proxy = try tools("get_proxy_status", [:])
@@ -109,7 +109,9 @@ struct MacProxyStatus: Encodable {
         proxymanPort = try ProxymanAgent.ProxyHost(status: proxy)?.port
         proxymanSystemProxy = enabled
         overrideAtLaunch = auto
-        externalProxy = try Route(external: tools("get_external_proxy", [:]))
+        let route = try Route.read(tools("get_external_proxy", [:]))
+        externalProxy = route.route
+        targetsRelay = route.targetsRelay
         ready = relayListening
             && relay.systemProxy == false && !enabled && !auto && externalProxy == .proxyRelay
     }
@@ -122,8 +124,6 @@ struct MacProxyStatus: Encodable {
             throw RelayError(message: "Could not confirm that the Mac system proxy is off.")
         }
     }
-
-    var routeDisabled: Bool { externalProxy == .inactive || externalProxy == .paused }
 
     var usesRelay: Bool { externalProxy == .proxyRelay || externalProxy == .paused }
 

@@ -48,7 +48,8 @@ struct RelayControllerTests {
         await #expect(throws: RelayError.self) { try await registration.setEnabled(true) }
         if updating {
             #expect(try Data(contentsOf: registration.bundle) == previousBinary)
-            #expect(try Data(contentsOf: registration.plist) == previousJob)
+            let job = try PropertyListSerialization.propertyList(from: Data(contentsOf: registration.plist), format: nil)
+            #expect((job as? [String: Any])?["ProgramArguments"] as? [String] == [registration.bundle.path])
             #expect(manager.isExecutableFile(atPath: registration.bundle.path))
             #expect(commands.calls.withLock { $0 } == ["print", "bootout", "bootstrap", "print", "bootstrap"])
         } else {
@@ -340,8 +341,11 @@ struct RelayControllerTests {
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: registration.plist)
-        let claim = try registration.claimListener()
+        var claim = try registration.claimListener()
         try Data("new plist".utf8).write(to: registration.plist, options: .atomic)
+        try registration.checkPortOwnership()
+        try Data().write(to: registration.folder.appending(component: "Listener.lock"), options: .atomic)
+        claim = try registration.claimListener(keeping: claim)
         try registration.checkPortOwnership()
         #expect(throws: POSIXError.self) { try registration.claimListener().close() }
         try claim.close()
@@ -481,8 +485,8 @@ struct RelayControllerTests {
         }
     }
 
-    @Test
-    func rejectedRouteLeavesAnUnloadedInstallationStopped() async throws {
+    @Test(arguments: [false, true])
+    func rejectedRouteLeavesAnUnloadedInstallationStopped(anotherProxy: Bool) async throws {
         let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: library) }
         let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
@@ -496,9 +500,14 @@ struct RelayControllerTests {
         try Data("previous agent".utf8).write(to: registration.bundle)
         let initial = try proxyStatus(publishedPort: nil)
         let inactive = try proxyStatus()
+        let conflict = try proxyStatus(host: "other.example")
+        var changed = false
         await #expect(throws: RelayError.self) {
             _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
-                read: { inactive }, write: { _, _ in throw RelayError(message: "Rejected") })
+                read: { changed ? conflict : inactive }, write: { _, _ in
+                    changed = anotherProxy
+                    throw RelayError(message: "Rejected")
+                })
         }
         #expect(try !registration.isLoaded())
         #expect(try Data(contentsOf: registration.plist) == original)

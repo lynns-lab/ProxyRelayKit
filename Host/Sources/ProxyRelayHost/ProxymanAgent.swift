@@ -127,12 +127,13 @@ enum ProxymanAgent {
                         if attemptedStart, try isLoaded() { try stop() }
                         try removeIfPresent(bundle)
                         if backedUp { try FileManager.default.moveItem(at: backup, to: bundle) }
-                        if jobChanged { try writeJob(previousJob) }
+                        if jobChanged && !wasLoaded { try writeJob(previousJob) }
                     }
                     // launchd can finish a bootout after launchctl times out.
                     if wasLoaded, try replacing || !isLoaded() {
-                        if previousJob == nil {
-                            // A job can stay loaded after its plist has been removed.
+                        if previousJob == nil || jobChanged {
+                            // The job in launchd can outlive a damaged or deleted plist.
+                            // Rebuild the definition for the restored copy before bootstrap.
                             let executable = Bundle(url: bundle)?.executableURL ?? bundle
                             try writeJob(jobData(executable: executable))
                         }
@@ -155,7 +156,15 @@ enum ProxymanAgent {
         // stable identity over the lifetime of a listener.
         private var listenerLock: URL { folder.appending(component: "Listener.lock") }
 
-        func claimListener() throws -> FileHandle {
+        func claimListener(keeping previous: FileHandle? = nil) throws -> FileHandle {
+            if let previous {
+                var held = stat()
+                var current = stat()
+                if fstat(previous.fileDescriptor, &held) == 0, stat(listenerLock.path, &current) == 0,
+                   held.st_dev == current.st_dev, held.st_ino == current.st_ino {
+                    return previous
+                }
+            }
             let fd = open(listenerLock.path, O_CREAT | O_RDONLY | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
             let job = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -273,8 +282,6 @@ enum ProxymanAgent {
             }
             group.addTask {
                 for await _ in ready {
-                    let claim = try registration.claimListener()
-                    defer { withExtendedLifetime(claim) {} }
                     try await followProxyman()
                 }
             }
@@ -300,12 +307,14 @@ enum ProxymanAgent {
             refresh.cancel()
         }
         let listener = Listener()
+        var claim = try registration.claimListener()
         var publication = Publication(url: settingsURL)
         var previousFailure: String?
         var retryAt = ContinuousClock.now
         var delay = 5
         var previousApp: NSRunningApplication?
         for await _ in changes {
+            claim = try registration.claimListener(keeping: claim)
             let app = NSWorkspace.shared.runningApplications.first {
                 $0.bundleIdentifier == "com.proxyman.NSProxy" && $0.bundleURL != nil && !$0.isTerminated
             }
