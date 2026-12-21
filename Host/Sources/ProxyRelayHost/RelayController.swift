@@ -50,9 +50,7 @@ enum RelayController {
                 }
                 return try await configure(action, app: app, starting: false)
             }
-            if try !ProxymanAgent.registration.isLoaded() {
-                try ProxymanAgent.registration.checkPort()
-            }
+            try ProxymanAgent.registration.checkPortBeforeLaunch()
             let (app, launched) = try await openProxyman(enableMCP: enableMCP)
             do {
                 if launched { try await disableLaunchProxy(in: app) }
@@ -83,7 +81,8 @@ enum RelayController {
         defer { bridge.close() }
         let deadline = ContinuousClock.now + .seconds(15)
         func read() async throws -> MacProxyStatus {
-            try await MacProxyStatus(relay: RelaySnapshot.read(), tools: bridge.call)
+            let snapshot = await RelaySnapshot.read(checkCertificate: action != .teardown)
+            return try MacProxyStatus(relay: snapshot, tools: bridge.call)
         }
         var current: MacProxyStatus
         while true {
@@ -132,13 +131,13 @@ enum RelayController {
             }
             if !changes.isEmpty { current = try await read() }
             let deadline = ContinuousClock.now + .seconds(15)
-            var installed = initial.registered && loaded
+            var installed = initial.registered && loaded && registration.hasCurrentBuild
             var restarted = false
             while true {
                 try current.checkSystemProxyOff()
-                let stale = current.publishedProxymanPort != nil && current.proxymanPort != nil
+                let portChanged = current.publishedProxymanPort != nil && current.proxymanPort != nil
                     && current.publishedProxymanPort != current.proxymanPort
-                if !installed || (stale && !restarted) {
+                if !installed || ((portChanged || current.certificateChanged) && !restarted) {
                     try registration.update(true)
                     restarted = installed
                     installed = true

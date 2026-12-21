@@ -148,6 +148,17 @@ enum ProxymanAgent {
             }
         }
 
+        func checkPortBeforeLaunch() throws {
+            if try !isLoaded() || RelaySettings.current(at: settingsURL) == nil {
+                try checkPort()
+            }
+        }
+
+        var hasCurrentBuild: Bool {
+            guard let source else { return false }
+            return FileManager.default.contentsEqual(atPath: source.path, andPath: bundle.path)
+        }
+
         func isLoaded() throws -> Bool {
             let service = try runner.run("/bin/launchctl", ["print", "\(domain)/\(label)"])
             if service.exitCode == 113 { return false } // launchctl: service not found
@@ -203,7 +214,6 @@ enum ProxymanAgent {
         }
         var currentApp: NSRunningApplication?
         var relay: Task<Void, Never>?
-        try removeIfPresent(settingsURL)
         for await _ in changes {
             if let currentApp, !currentApp.isTerminated { continue }
             let app = NSWorkspace.shared.runningApplications.first {
@@ -212,7 +222,6 @@ enum ProxymanAgent {
             guard app != nil || currentApp != nil else { continue }
             relay?.cancel()
             await relay?.value
-            try removeIfPresent(settingsURL)
             currentApp = app
             guard let bundle = app?.bundleURL else { continue }
             relay = Task {
@@ -228,7 +237,6 @@ enum ProxymanAgent {
         }
         relay?.cancel()
         await relay?.value
-        try removeIfPresent(settingsURL)
     }
 
     @concurrent
@@ -265,9 +273,7 @@ enum ProxymanAgent {
     @concurrent
     private static func serve(proxyman: URL) async throws {
         let port = try await proxyHost(in: proxyman).port
-        let pem = URL.applicationSupportDirectory
-            .appending(path: "com.proxyman.NSProxy/app-data/proxyman-ca.pem")
-        let settings = try makeSettings(port: port, pem: String(contentsOf: pem, encoding: .utf8))
+        let settings = try readSettings(port: port)
         try Task.checkCancellation()
         try await withThrowingTaskGroup(of: Void.self) { group in
             let (ready, signal) = AsyncStream<Void>.makeStream()
@@ -277,6 +283,8 @@ enum ProxymanAgent {
                     if case .ready = event { signal.yield() }
                 }
             }
+            // Releasing the lock expires this publication. Only the listener that
+            // binds successfully may replace it, even if two agents start together.
             var published: FileHandle?
             defer { withExtendedLifetime(published) {} }
             for await _ in ready {
@@ -287,7 +295,10 @@ enum ProxymanAgent {
         }
     }
 
-    static func makeSettings(port: UInt16, pem: String) throws -> RelaySettings {
+    static func readSettings(port: UInt16) throws -> RelaySettings {
+        let url = URL.applicationSupportDirectory
+            .appending(path: "com.proxyman.NSProxy/app-data/proxyman-ca.pem")
+        let pem = try String(contentsOf: url, encoding: .utf8)
         guard let begin = pem.range(of: "-----BEGIN CERTIFICATE-----"),
               let end = pem[begin.upperBound...].range(of: "-----END CERTIFICATE-----"),
               let der = Data(base64Encoded: pem[begin.upperBound..<end.lowerBound].filter { !$0.isWhitespace }),

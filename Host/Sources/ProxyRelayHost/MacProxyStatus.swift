@@ -7,15 +7,21 @@ struct RelaySnapshot: Equatable {
     var proxymanRunning = false
     var port: UInt16?
     var systemProxy: Bool?
+    var certificateChanged = false
     var error: String?
 
     @concurrent
-    static func read() async -> Self {
+    static func read(checkCertificate: Bool = true) async -> Self {
         var result = Self()
         result.proxymanRunning = ProxymanAgent.runningApp != nil
         result.registered = FileManager.default.fileExists(atPath: ProxymanAgent.registration.plist.path)
         do {
-            result.port = try RelaySettings.current(at: ProxymanAgent.settingsURL)?.port
+            if let published = try RelaySettings.current(at: ProxymanAgent.settingsURL) {
+                result.port = published.port
+                if checkCertificate && result.proxymanRunning {
+                    result.certificateChanged = try published != ProxymanAgent.readSettings(port: published.port)
+                }
+            }
         } catch {
             result.error = error.localizedDescription
         }
@@ -61,13 +67,14 @@ struct MacProxyStatus: Encodable {
     let proxymanRunning: Bool
     let proxymanPort: UInt16?
     let publishedProxymanPort: UInt16?
+    let certificateChanged: Bool
     let relayPort: UInt16?
     let systemProxy: Bool?
     let proxymanSystemProxy: Bool?
     let overrideAtLaunch: Bool?
     let externalProxy: Route?
     var relayListening: Bool {
-        registered && proxymanRunning && proxymanPort != nil && publishedProxymanPort == proxymanPort
+        registered && proxymanRunning && !certificateChanged && proxymanPort != nil && publishedProxymanPort == proxymanPort
     }
 
     private(set) var ready = false
@@ -78,6 +85,7 @@ struct MacProxyStatus: Encodable {
         proxymanRunning = relay.proxymanRunning
         systemProxy = relay.systemProxy
         publishedProxymanPort = relay.port
+        certificateChanged = relay.certificateChanged
         relayPort = relay.port == nil ? nil : IPv4Proxy.port.rawValue
         guard let tools else {
             proxymanPort = nil

@@ -3,7 +3,7 @@ import Foundation
 import Network
 import Security
 
-@_spi(ProxyRelayHost) public struct RelaySettings: Codable, Sendable {
+@_spi(ProxyRelayHost) public struct RelaySettings: Codable, Equatable, Sendable {
     public static func file(in applicationSupport: URL) -> URL {
         applicationSupport.appending(component: "ProxyRelay", directoryHint: .isDirectory)
             .appending(component: "SimulatorProxy.plist", directoryHint: .notDirectory)

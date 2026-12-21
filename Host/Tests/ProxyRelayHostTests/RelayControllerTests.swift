@@ -113,8 +113,9 @@ struct RelayControllerTests {
     private func proxyStatus(host: String = "", publishedPort: UInt16? = 9090,
                              systemProxy: Bool = false, override: Bool = false,
                              registered: Bool = true, paused: Bool = false, listening: Bool = true,
-                             overrideAtLaunch: Bool? = nil) throws -> MacProxyStatus {
-        let relay = RelaySnapshot(registered: registered, proxymanRunning: true, port: publishedPort, systemProxy: systemProxy)
+                             overrideAtLaunch: Bool? = nil, certificateChanged: Bool = false) throws -> MacProxyStatus {
+        let relay = RelaySnapshot(registered: registered, proxymanRunning: true, port: publishedPort, systemProxy: systemProxy,
+                                  certificateChanged: certificateChanged)
         return try MacProxyStatus(relay: relay) { name, _ in
             switch name {
             case "get_proxy_status":
@@ -268,6 +269,7 @@ struct RelayControllerTests {
             try IPv4Proxy.checkAvailable(on: .any)
         }
         try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        if installed { try FileManager.default.copyItem(at: URL(filePath: "/bin/echo"), to: registration.bundle) }
         let initial = try proxyStatus(publishedPort: installed ? 9091 : nil, registered: installed, listening: false)
         let stale = try proxyStatus(publishedPort: 9091)
         let ready = try proxyStatus(host: "127.0.0.1")
@@ -276,6 +278,43 @@ struct RelayControllerTests {
             write: { name, _ in Issue.record("Unexpected change: \(name)") })
         #expect(status.ready)
         #expect(commands.calls.withLock { $0.filter { $0 == "bootout" }.count } == 1)
+    }
+
+    @Test
+    func loadedAgentOnlyOwnsThePortWhilePublishing() throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, runner: FailedRegistrationCommands(updating: true)
+        ) { throw POSIXError(.EADDRINUSE) }
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let settings = RelaySettings(port: 9090, certificate: Data([1]))
+        let writer = try ProxymanAgent.publish(settings, at: registration.settingsURL)
+        try registration.checkPortBeforeLaunch()
+        try writer.close()
+        #expect(throws: POSIXError(.EADDRINUSE)) { try registration.checkPortBeforeLaunch() }
+    }
+
+    @Test(arguments: [false, true])
+    func setupRefreshesTheCertificateOrInstalledBuildAtTheSamePort(certificateChanged: Bool) async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: true, failFirstBootstrap: false)
+        let source = URL(filePath: "/bin/echo")
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: source, runner: commands
+        )
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: certificateChanged ? source : URL(filePath: "/bin/ls"), to: registration.bundle)
+        let initial = try proxyStatus(host: "127.0.0.1", certificateChanged: certificateChanged)
+        let ready = try proxyStatus(host: "127.0.0.1")
+        for status in [initial, ready] {
+            let result = try await RelayController.configureRelay(status, registration: registration, removing: false,
+                read: { ready }, write: { name, _ in Issue.record("Unexpected change: \(name)") })
+            #expect(result.ready)
+            #expect(registration.hasCurrentBuild)
+        }
+        #expect(commands.calls.withLock { $0.filter { $0 == "bootstrap" }.count } == 1)
     }
 
     @Test
