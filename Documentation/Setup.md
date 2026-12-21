@@ -1,8 +1,9 @@
 # Connect a simulator, iPhone or iPad
 
-Open ProxyRelay on your Mac and choose **Set Up Relay** on the **Relay** tab.
-Wait for **Relay Ready**. The status shows the Proxyman HTTP port, the
-External Proxy destination and the Mac system proxy setting.
+Open ProxyRelay on your Mac and select **Proxyman** in the sidebar.
+Turn on **Relay automatically with Proxyman** and choose **Set Up Relay**.
+If Proxyman's MCP server is off, choose **Enable MCP and Set Up**. Wait for
+**Listening** next to **IPv4 Relay**. **Endpoints** shows both proxy addresses.
 
 Proxyman sends outbound requests to the SOCKS5 relay at `127.0.0.1:19080`.
 The relay opens IPv4 TCP connections using the Mac's existing routes. It
@@ -39,11 +40,11 @@ You can use a physical device without adding the SDK to your app.
 
 1. In Proxyman, allow connections from devices on your network. Open
    **Devices** in ProxyRelay and choose **Refresh**.
-2. For Wi-Fi, use the server address shown under **Wi-Fi Proxy**. For a
-   device connected over USB, use the address next to its name under
-   **Wired Devices**. If you don't see an address, check that Xcode can
-   communicate with the device and refresh. **Copy Server to Device** puts
-   the wired address on that device's clipboard.
+2. For Wi-Fi, use the server and port under **Proxyman**. The copy buttons
+   put each value on the Mac clipboard. For USB, use the values under
+   **Connected USB Devices**. The copy buttons there send each value to the
+   selected device's clipboard. If the address is missing, select the device
+   in Xcode and refresh.
 3. On the device, open **Settings → Wi-Fi**, tap the info button next to the
    active network, then choose **Configure Proxy → Manual**. Enter the server
    address and the Proxyman port shown on the Mac. Save the change.
@@ -51,10 +52,18 @@ You can use a physical device without adding the SDK to your app.
 To see HTTPS content, trust Proxyman's CA on the device and enable SSL Proxying
 for the hosts you want to inspect. ProxyRelay never installs a certificate.
 
+### Use a temporary relay
+
+For a physical device, you can run the relay just while ProxyRelay is open.
+With automatic relay off, select **Proxyman** and choose **Start Relay**,
+then **Apply to Proxyman…** and **Enable SOCKS**. Choose **Disconnect and
+Stop** when you finish. The simulator SDK requires the automatic relay.
+
 ## Disconnect
 
-Turn off the device's manual Wi-Fi proxy. With Proxyman open, choose
-**Remove Relay** on the Mac. This disables the relay's External Proxy route
+Restore the device's Wi-Fi proxy settings. To remove the automatic relay,
+leave Proxyman open, turn off **Relay automatically with Proxyman** and
+choose **Remove Relay**. This disables the relay's External Proxy route
 and removes its launch agent. Then restart any simulator app that used the SDK.
 The system proxy and launch override stay off. If you enabled MCP during
 setup, it stays enabled until you turn it off in Proxyman.

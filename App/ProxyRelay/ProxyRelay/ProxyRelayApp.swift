@@ -17,7 +17,7 @@ struct ProxyRelayApp: App {
         Window("ProxyRelay", id: "proxyrelay") {
             ContentView(delegate: delegate)
         }
-        .defaultSize(width: 550, height: 540)
-        .windowResizability(.contentMinSize)
+        .defaultSize(width: 690, height: 410)
+        .windowToolbarStyle(.unified)
     }
 }

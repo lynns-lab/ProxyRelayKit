@@ -167,16 +167,20 @@ struct RelayControllerTests {
             case "get_settings":
                 return ["settings": [["key": "proxy.override_system_proxy_at_launch", "value": overrideAtLaunch ?? override]]]
             case "get_external_proxy":
-                let disabled = ["isEnabled": false]
-                return [
-                    "is_enabled": !host.isEmpty && !paused, "include_host": "", "bypass_host": "",
-                    "http": disabled, "https": disabled, "pac": disabled,
-                    "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
-                ]
+                return externalProxy(host: host, paused: paused)
             default:
                 throw RelayError(message: name)
             }
         }
+    }
+
+    private func externalProxy(host: String, paused: Bool = false) -> [String: Any] {
+        let disabled = ["isEnabled": false]
+        return [
+            "is_enabled": !host.isEmpty && !paused, "include_host": "", "bypass_host": "",
+            "http": disabled, "https": disabled, "pac": disabled,
+            "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
+        ]
     }
 
     @Test
@@ -577,6 +581,62 @@ struct RelayControllerTests {
         #expect(model.changeError == nil)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true]) @MainActor
+    func manualRelayStaysAvailableUntilCleanupSucceeds(timeout: Bool) async throws {
+        let model = RelayModel()
+        let manual = model.manual
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        let port = try #require(manual.listeningPort)
+        await model.perform(.setup) { _, _ in
+            Issue.record("Automatic setup would compete with the manual listener.")
+            return try proxyStatus()
+        }
+
+        var host = ""
+        var changes = [Bool]()
+        func setRoute(_ enabled: Bool) async throws {
+            try RelayController.configureManualRoute(enabled: enabled) { name, arguments in
+                if name == "get_external_proxy" { return externalProxy(host: host) }
+                #expect(name == "set_external_proxy")
+                #expect(arguments["kind"] as? String == "socks")
+                #expect(arguments["is_feature_enabled"] as? Bool == enabled)
+                #expect(arguments["enabled"] as? Bool == enabled)
+                changes.append(enabled)
+                if changes == [true, false] { throw POSIXError(.ECONNREFUSED) }
+                host = arguments["host"] as? String ?? ""
+                if enabled && timeout { throw POSIXError(.ETIMEDOUT) }
+                return [:]
+            }
+        }
+
+        await manual.enableExternalProxy(setRoute: setRoute)
+        #expect(manual.needsCleanup)
+        #expect((manual.error != nil) == timeout)
+        await manual.stop(setRoute: setRoute)
+        #expect(manual.needsCleanup)
+        #expect(manual.error != nil)
+        let client = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
+        try await client.send(Data([5, 1, 0]))
+        #expect(try await client.receive(exactly: 2).content == Data([5, 0]))
+        await manual.stop(setRoute: setRoute)
+        #expect(changes == [true, false, false])
+        #expect(!manual.inUse)
+        #expect(manual.error == nil)
+    }
+
+    @Test
+    func manualRelayLeavesOtherProxyDestinationsAlone() throws {
+        for enabled in [true, false] {
+            #expect(throws: RelayError.self) {
+                try RelayController.configureManualRoute(enabled: enabled) { name, _ in
+                    #expect(name == "get_external_proxy")
+                    return externalProxy(host: "192.0.2.1")
+                }
+            }
+        }
+    }
+
     @Test @MainActor
     func deviceListPreservesEachAvailableResultAndCanRefreshAfterFailure() async throws {
         let host = try #require(try ProxymanAgent.ProxyHost(status: [
@@ -587,15 +647,15 @@ struct RelayControllerTests {
         let model = DevicesModel()
         await model.refresh(host: { host }, wired: { throw RelayError(message: "USB unavailable") })
         #expect(model.result?.wifiAddress == "192.0.2.1")
-        #expect(model.errors == ["USB unavailable"])
+        #expect(model.errors.wired == "USB unavailable")
         await model.refresh(host: { throw RelayError(message: "Proxyman unavailable") }, wired: { [device] })
         #expect(model.result?.wifiAddress == nil)
         #expect(model.result?.devices == [device])
-        #expect(model.errors == ["Proxyman unavailable"])
+        #expect(model.errors.host == "Proxyman unavailable")
         await model.refresh(host: { host }, wired: { [device] })
         #expect(model.result?.devices == [device])
         #expect(model.result?.proxymanPort == 9090)
-        #expect(model.errors.isEmpty)
+        #expect(model.errors.messages.isEmpty)
         #expect(!model.isBusy)
     }
 

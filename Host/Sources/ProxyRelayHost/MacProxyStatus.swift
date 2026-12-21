@@ -38,6 +38,15 @@ struct MacProxyStatus: Encodable {
     enum Route: String, Encodable {
         case inactive, paused, proxyRelay, conflict
 
+        static func settings(enabled: Bool) -> [String: Any] {
+            var settings: [String: Any] = ["kind": "socks", "enabled": enabled, "is_feature_enabled": enabled]
+            if enabled {
+                settings["host"] = "127.0.0.1"
+                settings["port"] = Int(IPv4Proxy.port.rawValue)
+            }
+            return settings
+        }
+
         static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
@@ -165,10 +174,7 @@ struct MacProxyStatus: Encodable {
             let latest = try await read()
             try latest.checkListener()
             guard latest.externalProxy != .proxyRelay else { return }
-            try write("set_external_proxy", [
-                "kind": "socks", "host": "127.0.0.1", "port": Int(IPv4Proxy.port.rawValue),
-                "enabled": true, "is_feature_enabled": true
-            ])
+            try write("set_external_proxy", Route.settings(enabled: true))
         }
     }
 }
