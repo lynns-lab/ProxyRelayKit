@@ -582,6 +582,18 @@ struct RelayControllerTests {
         #expect(model.changeError == nil)
     }
 
+    @Test @MainActor
+    func automaticModeIncludesAnAgentThatOutlivedItsPlist() async throws {
+        let model = RelayModel()
+        let status = try proxyStatus(host: "127.0.0.1", registered: false)
+        for loaded in [true, false] {
+            let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: loaded))
+            await model.perform(.status, registration: registration) { _, _ in status }
+            #expect(model.automatic == loaded)
+            #expect(model.snapshot?.registered == false)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [false, true]) @MainActor
     func manualRelayStaysAvailableUntilCleanupSucceeds(timeout: Bool) async throws {
         let model = RelayModel()

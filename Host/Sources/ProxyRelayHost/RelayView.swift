@@ -7,6 +7,8 @@ import SwiftUI
 final class RelayModel {
     let manual = ManualRelayModel()
     private(set) var snapshot: RelaySnapshot?
+    private(set) var loadedWithoutPlist = false
+    var automatic: Bool { snapshot?.registered == true || loadedWithoutPlist }
     private(set) var status: MacProxyStatus?
     private(set) var operation: RelayController.Action?
     private(set) var statusError: String?
@@ -15,7 +17,7 @@ final class RelayModel {
 
     var title: String {
         if manual.isListening {
-            return "Listening (\(manual.connectionCount) connections)"
+            return "Listening · Total connections: \(manual.connectionCount)"
         }
         if manual.isActive { return "Starting" }
         switch operation {
@@ -24,6 +26,7 @@ final class RelayModel {
         case .status, nil: break
         }
         guard let snapshot else { return "Checking" }
+        if loadedWithoutPlist { return "Reinstall Relay" }
         if !snapshot.registered { return "Stopped" }
         if !snapshot.proxymanRunning { return "Waiting for Proxyman" }
         if status?.externalProxy == .conflict { return "External Proxy Conflict" }
@@ -52,6 +55,7 @@ final class RelayModel {
 
     func perform(
         _ action: RelayController.Action, enableMCP: Bool = false,
+        registration: ProxymanAgent.Registration = ProxymanAgent.registration,
         manage: @MainActor (RelayController.Action, Bool) async throws -> MacProxyStatus = {
             try await RelayController.manage($0, enableMCP: $1)
         }
@@ -83,6 +87,18 @@ final class RelayModel {
                 changeError = error.localizedDescription
             }
         }
+        loadedWithoutPlist = false
+        if snapshot?.registered == false {
+            // A loaded job can still own the port after its plist is removed.
+            do { loadedWithoutPlist = try await Self.isLoaded(registration) }
+            catch {
+                statusError = [statusError, error.localizedDescription].compactMap { $0 }.joined(separator: "\n")
+            }
+        }
+    }
+
+    @concurrent private static func isLoaded(_ registration: ProxymanAgent.Registration) async throws -> Bool {
+        try registration.isLoaded()
     }
 
     func openSettings() async {
@@ -293,7 +309,7 @@ extension MacProxyStatus.Route {
         model = delegate.model
     }
 
-    private var registered: Bool { model.snapshot?.registered == true }
+    private var registered: Bool { model.automatic }
     private var active: Bool { model.manual.isListening || model.status?.ready == true }
     private var port: UInt16? {
         if let status = model.status { return status.proxymanPort }
@@ -383,7 +399,6 @@ extension MacProxyStatus.Route {
                         Button("Update Relay…") { confirmSetup = true }
                             .disabled(model.manual.inUse)
                     }
-                    // A loaded launch agent can outlive its plist.
                     Button("Remove Relay…", role: .destructive) { confirmStop = true }
                         .disabled(model.manual.inUse)
                 }
