@@ -149,10 +149,14 @@ enum ProxymanAgent {
             }
         }
 
-        // A running listener holds the job file even between Proxyman sessions,
-        // when there is no active simulator settings file.
+        // Neither the launch agent plist nor the simulator settings file has a
+        // stable identity over the lifetime of a listener.
+        private var listenerLock: URL { folder.appending(component: "Listener.lock") }
+
         func claimListener() throws -> FileHandle {
-            let job = try FileHandle(forReadingFrom: plist)
+            let fd = open(listenerLock.path, O_CREAT | O_RDONLY | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            let job = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             guard flock(job.fileDescriptor, LOCK_EX | LOCK_NB) == 0 else {
                 throw POSIXError(.init(rawValue: errno) ?? .EIO)
             }
@@ -162,7 +166,7 @@ enum ProxymanAgent {
         func checkPortOwnership() throws {
             if try isLoaded() {
                 do {
-                    let job = try FileHandle(forReadingFrom: plist)
+                    let job = try FileHandle(forReadingFrom: listenerLock)
                     if flock(job.fileDescriptor, LOCK_SH | LOCK_NB) != 0 {
                         if errno == EWOULDBLOCK { return }
                         throw POSIXError(.init(rawValue: errno) ?? .EIO)
@@ -293,7 +297,7 @@ enum ProxymanAgent {
         mutating func refresh(
             for app: NSRunningApplication?, read: (NSRunningApplication) async throws -> RelaySettings?
         ) async throws {
-            if let app, application == app, FileManager.default.fileExists(atPath: url.path) { return }
+            if let app, application == app, try RelaySettings.current(at: url) != nil { return }
             // Releasing the lock expires discovery without unlinking a different publisher.
             try file?.close()
             file = nil

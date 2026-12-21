@@ -111,15 +111,19 @@ struct RelayControllerTests {
         try FileManager.default.removeItem(at: url)
     }
 
-    @Test @MainActor
-    func runningSessionRepublishesMissingSettingsAndExpiresOnQuit() async throws {
+    @Test(arguments: [false, true]) @MainActor
+    func runningSessionRepublishesSettingsAndExpiresOnQuit(replaced: Bool) async throws {
         let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         let settings = RelaySettings(port: 9090, certificate: Data([1]))
         var publication = ProxymanAgent.Publication(url: url)
         try await publication.refresh(for: .current) { _ in settings }
         try await publication.refresh(for: .current) { _ in throw POSIXError(.EIO) }
-        try FileManager.default.removeItem(at: url)
+        if replaced {
+            try Data(contentsOf: url).write(to: url, options: .atomic)
+        } else {
+            try FileManager.default.removeItem(at: url)
+        }
         try await publication.refresh(for: .current) { _ in settings }
         #expect(try RelaySettings.current(at: url) == settings)
         try await publication.refresh(for: nil) { _ in throw POSIXError(.EIO) }
@@ -310,6 +314,7 @@ struct RelayControllerTests {
         try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: registration.plist)
         let claim = try registration.claimListener()
+        try Data("new plist".utf8).write(to: registration.plist, options: .atomic)
         try registration.checkPortOwnership()
         #expect(throws: POSIXError.self) { try registration.claimListener().close() }
         try claim.close()
@@ -376,6 +381,20 @@ struct RelayControllerTests {
         await #expect(throws: RelayError.self) { try await registration.setEnabled(false) }
         #expect(try RelaySettings.current(at: registration.settingsURL) == settings)
         try writer.close()
+    }
+
+    @Test
+    func teardownPreservesARouteChangedDuringTheOwnershipCheck() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, runner: FailedRegistrationCommands(updating: false)
+        ) {}
+        let initial = try proxyStatus(host: "127.0.0.1")
+        let changed = try proxyStatus(host: "proxy.example")
+        await #expect(throws: RelayError.self) {
+            _ = try await RelayController.configureRelay(initial, registration: registration, removing: true,
+                read: { changed }, write: { _, _ in Issue.record("Changed a different proxy route") })
+        }
     }
 
     @Test

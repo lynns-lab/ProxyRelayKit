@@ -109,6 +109,10 @@ enum RelayController {
         do {
             if removing {
                 guard try current.shouldRemoveRelay(registration) else { return current }
+                current = try await read()
+                guard current.externalProxy == initial.externalProxy else {
+                    throw RelayError(message: "External Proxy changed while checking the relay. Review the settings and try again.")
+                }
                 if current.usesRelay {
                     try write("set_external_proxy", [
                         "kind": "socks", "enabled": false, "is_feature_enabled": false
