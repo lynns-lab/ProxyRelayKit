@@ -5,7 +5,7 @@ Proxyman while your Mac stays connected to a VPN. Its companion Mac app,
 ProxyRelay, will also help you connect an iPhone or iPad to Proxyman
 without adding the package to your app.
 
-The project is in development. The Mac app and public API aren't available yet.
+The SDK is in development. The Mac app is not available yet.
 
 ## Requirements
 
