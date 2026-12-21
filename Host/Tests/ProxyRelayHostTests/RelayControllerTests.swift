@@ -728,6 +728,29 @@ struct RelayControllerTests {
         #expect(!model.isBusy)
     }
 
+    @Test @MainActor
+    func deviceCopiesRemainExclusivePerDeviceAcrossRefreshes() async {
+        let model = DevicesModel()
+        let phone = USBDevice(id: "a", name: "Phone", proxyAddress: "fd12::2")
+        let tablet = USBDevice(id: "b", name: "Tablet", proxyAddress: "fd13::2")
+        let copied = await model.copy("9090", to: phone) { device, value in
+            #expect(device == phone && value == "9090")
+            await model.refresh(host: { nil }, wired: { [phone, tablet] })
+            #expect(model.copying.contains(phone.id))
+            let duplicate = await model.copy("fd12::2", to: phone) { _, _ in Issue.record("Overlapping copy") }
+            #expect(!duplicate)
+            let other = await model.copy("9090", to: tablet) { _, _ in throw RelayError(message: "Unavailable") }
+            #expect(!other)
+        }
+        #expect(copied)
+        #expect(model.copying.isEmpty)
+        #expect(model.copyErrors[phone.id] == nil)
+        #expect(model.copyErrors[tablet.id] == "Unavailable")
+        let retry = await model.copy("9090", to: tablet) { _, _ in }
+        #expect(retry)
+        #expect(model.copyErrors.isEmpty)
+    }
+
     @Test
     func usbProxyAddressesFollowEachWiredDeviceAndExcludeTheVPN() throws {
         let listing = Data("""

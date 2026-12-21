@@ -7,6 +7,33 @@ final class DevicesModel {
     private(set) var result: DeviceLookup?
     private(set) var errors = DeviceLookup.Errors()
     private(set) var isBusy = false
+    private(set) var copying = Set<USBDevice.ID?>()
+    private(set) var copyErrors: [USBDevice.ID?: String] = [:]
+
+    func copy(
+        _ value: String, to device: USBDevice?,
+        write: (USBDevice, String) async throws -> Void = { try await $0.copyToPasteboard($1) }
+    ) async -> Bool {
+        let id = device?.id
+        guard copying.insert(id).inserted else { return false }
+        defer { copying.remove(id) }
+        copyErrors[id] = nil
+        do {
+            if let device {
+                try await write(device, value)
+            } else {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                guard pasteboard.setString(value, forType: .string) else {
+                    throw RelayError(message: "Could not copy to the Mac clipboard.")
+                }
+            }
+            return true
+        } catch {
+            copyErrors[id] = error.localizedDescription
+            return false
+        }
+    }
 
     func refresh(
         host: @Sendable () async throws -> ProxymanAgent.ProxyHost? = ProxymanAgent.currentHost,
@@ -34,7 +61,7 @@ final class DevicesModel {
                 if let error = model.errors.host {
                     Text(error).foregroundStyle(.red).textSelection(.enabled)
                 } else if let port = model.result?.proxymanPort {
-                    DeviceProxySettings(address: model.result?.wifiAddress, port: port, device: nil)
+                    DeviceProxySettings(model: model, address: model.result?.wifiAddress, port: port, device: nil)
                 } else if model.isBusy {
                     ProgressView("Checking Proxyman").controlSize(.small)
                 } else {
@@ -51,7 +78,7 @@ final class DevicesModel {
                     }
                     ForEach(devices) { device in
                         Label(device.name, systemImage: device.symbol)
-                        DeviceProxySettings(address: device.proxyAddress, port: model.result?.proxymanPort, device: device)
+                        DeviceProxySettings(model: model, address: device.proxyAddress, port: model.result?.proxymanPort, device: device)
                     }
                 } else {
                     ProgressView("Checking devices").controlSize(.small)
@@ -152,13 +179,12 @@ private struct DeviceProxyGuide: View {
 }
 
 private struct DeviceProxySettings: View {
+    let model: DevicesModel
     let address: String?
     let port: UInt16?
     let device: USBDevice?
     private var destination: String { device?.name ?? "Mac" }
-    @State private var copying = false
     @State private var copiedValue: String?
-    @State private var copyError: String?
 
     var body: some View {
         Group {
@@ -170,7 +196,7 @@ private struct DeviceProxySettings: View {
                 LabeledContent("Server", value: "Unavailable")
             }
             if let port { row("Port", value: String(port)) }
-            if let copyError {
+            if let copyError = model.copyErrors[device?.id] {
                 Text(copyError).foregroundStyle(.red).textSelection(.enabled)
             }
         }
@@ -188,29 +214,15 @@ private struct DeviceProxySettings: View {
             Spacer()
             Text(value).monospaced().foregroundStyle(.secondary).textSelection(.enabled)
             Button("Copy \(field) to \(destination)", systemImage: copiedValue == value ? "checkmark" : "doc.on.doc") {
-                copying = true
-                copyError = nil
                 copiedValue = nil
                 Task {
-                    defer { copying = false }
-                    do {
-                        if let device {
-                            try await device.copyToPasteboard(value)
-                        } else {
-                            let pasteboard = NSPasteboard.general
-                            pasteboard.clearContents()
-                            guard pasteboard.setString(value, forType: .string) else {
-                                throw RelayError(message: "Could not copy to the Mac clipboard.")
-                            }
-                        }
-                        copiedValue = value
-                    } catch { copyError = error.localizedDescription }
+                    if await model.copy(value, to: device) { copiedValue = value }
                 }
             }
             .buttonStyle(.borderless)
             .labelStyle(.iconOnly)
             .help("Copy \(field) to \(destination)")
-            .disabled(copying)
+            .disabled(model.copying.contains(device?.id))
         }
         .accessibilityElement(children: .contain)
     }

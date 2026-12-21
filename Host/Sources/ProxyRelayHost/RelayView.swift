@@ -295,7 +295,10 @@ extension MacProxyStatus.Route {
 
     private var registered: Bool { model.snapshot?.registered == true }
     private var active: Bool { model.manual.isListening || model.status?.ready == true }
-    private var port: UInt16? { model.status?.proxymanPort ?? model.snapshot?.port }
+    private var port: UInt16? {
+        if let status = model.status { return status.proxymanPort }
+        return model.snapshot?.proxymanRunning == true ? model.snapshot?.port : nil
+    }
 
     public var body: some View {
         Form {
