@@ -687,7 +687,8 @@ struct RelayControllerTests {
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [
-        "localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test", "0.0.0.0", "::ffff:0.0.0.0"
+        "localhost", "LOCALHOST.", "::ffff:127.0.0.1", "relay.test", "0.0.0.0", "::ffff:0.0.0.0",
+        "127.0.0.1%lo0", "::ffff:127.0.0.1%lo0", "0.0.0.0%lo0"
     ]) @MainActor
     func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) async throws {
         let manual = ManualRelayModel()

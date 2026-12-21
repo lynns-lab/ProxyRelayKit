@@ -79,7 +79,8 @@ struct MacProxyStatus: Encodable {
             let ipv6 = IPv6Address(host)
             if let ipv6, !ipv6.isIPv4Mapped { return false }
             // macOS can connect an unspecified IPv4 destination to the loopback listener.
-            if let address = IPv4Address(host) ?? ipv6?.asIPv4, address != .loopback, address != .any {
+            if let address = IPv4Address(host) ?? ipv6?.asIPv4,
+               address.rawValue != IPv4Address.loopback.rawValue, address.rawValue != IPv4Address.any.rawValue {
                 return false
             }
             throw RelayError(message: "Another SOCKS configuration uses the relay port. Disconnect it in Proxyman before stopping.")
