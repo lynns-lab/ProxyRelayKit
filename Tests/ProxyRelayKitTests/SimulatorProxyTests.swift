@@ -10,6 +10,16 @@ import WebKit
 @Suite(.serialized)
 struct SimulatorProxyTests {
     @Test
+    func discoveryUsesTheHostApplicationSupportDirectory() throws {
+        #if os(macOS)
+        let hostHome = FileManager.default.homeDirectoryForCurrentUser
+        #else
+        let hostHome = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
+        #endif
+        #expect(try RelaySettings.fileOnHost(home: hostHome) == RelaySettings.file(in: .applicationSupportDirectory))
+    }
+
+    @Test
     func settingsRequireALivePublisher() throws {
         let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
         #expect(try RelaySettings.current(at: url) == nil)

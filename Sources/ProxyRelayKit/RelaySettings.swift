@@ -4,7 +4,19 @@ import Network
 import Security
 
 package struct RelaySettings: Codable, Sendable {
-    package static let path = "Application Support/ProxyRelay/SimulatorProxy.plist"
+    package static func file(in applicationSupport: URL) -> URL {
+        applicationSupport.appending(component: "ProxyRelay", directoryHint: .isDirectory)
+            .appending(component: "SimulatorProxy.plist", directoryHint: .notDirectory)
+    }
+
+    // Expanding "~" in the simulator would resolve the app's container, not the Mac user's home.
+    static func fileOnHost(home: URL) throws -> URL {
+        let directories = NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, false)
+        guard let directory = directories.first, directory.hasPrefix("~/") else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return file(in: home.appending(path: directory.dropFirst(2), directoryHint: .isDirectory))
+    }
 
     package let port: UInt16
     package let certificate: Data

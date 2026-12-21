@@ -37,7 +37,7 @@ public enum SimulatorProxy {
     @concurrent
     private static func discoverPort() async throws -> NWEndpoint.Port? {
         guard let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] else { return nil }
-        let url = URL(filePath: home).appending(path: "Library").appending(path: RelaySettings.path)
+        let url = try RelaySettings.fileOnHost(home: URL(filePath: home, directoryHint: .isDirectory))
         return try RelaySettings.current(at: url)?.trustedPort()
     }
 
