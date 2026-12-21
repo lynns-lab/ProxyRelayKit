@@ -45,11 +45,17 @@ final class RelayModel {
 
     func observe() async {
         await perform(.status)
+        var nextCheck = ContinuousClock.now + .seconds(15)
         while !Task.isCancelled {
             do { try await Task.sleep(for: .seconds(2)) }
             catch { return }
-            // Poll local state only. Opening an MCP session starts a separate process.
-            if await RelaySnapshot.read() != snapshot { await perform(.status) }
+            // External Proxy changes don't always change the local publication.
+            // Check them less often because each MCP session starts a process.
+            let local = await RelaySnapshot.read()
+            if local != snapshot || (local.proxymanRunning && ContinuousClock.now >= nextCheck) {
+                await perform(.status)
+                nextCheck = .now + .seconds(15)
+            }
         }
     }
 
@@ -118,6 +124,7 @@ final class RelayModel {
 final class ManualRelayModel {
     private var task: Task<Void, Never>?
     @ObservationIgnored private var startupLock: FileHandle?
+    @ObservationIgnored private var waitingForStartup: CheckedContinuation<Void, Never>?
     private(set) var listeningPort: NWEndpoint.Port?
     var isListening: Bool { listeningPort != nil }
     private(set) var connectionCount = 0
@@ -155,18 +162,24 @@ final class ManualRelayModel {
             } catch {
                 if !Task.isCancelled { self?.connectionError = error.localizedDescription }
             }
-            self?.startupLock = nil
             self?.listeningPort = nil
             self?.task = nil
+            self?.finishStartup()
         }
+    }
+
+    private func finishStartup() {
+        startupLock = nil
+        waitingForStartup?.resume()
+        waitingForStartup = nil
     }
 
     private func apply(_ event: IPv4Proxy.Event) {
         guard task?.isCancelled == false else { return }
         switch event {
         case .ready(let port):
-            startupLock = nil
             listeningPort = port
+            finishStartup()
         case .connected: connectionCount += 1
         case .failure(let message): connectionError = message
         }
@@ -195,8 +208,14 @@ final class ManualRelayModel {
         guard isActive || inspectionFailed, !needsCleanup, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
+        if isActive && !isListening {
+            await withCheckedContinuation { waitingForStartup = $0 }
+        }
+        guard isListening else { return }
         do {
-            if try await targetsRelay() {
+            let connected = try await targetsRelay()
+            guard isListening else { return }
+            if connected {
                 route = .connected
                 error = "Proxyman is using this relay. Disconnect it before stopping."
             } else {
@@ -217,7 +236,7 @@ final class ManualRelayModel {
         guard !isBusy else { return }
         if !needsCleanup && !manuallyRestored {
             await checkExternalProxy(targetsRelay: targetsRelay)
-            guard !needsCleanup, !inspectionFailed else { return }
+            guard isActive, !needsCleanup, !inspectionFailed else { return }
         }
         isBusy = true
         defer { isBusy = false }

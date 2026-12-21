@@ -603,7 +603,11 @@ struct RelayControllerTests {
         defer { withExtendedLifetime(lock) {} }
         let manual = ManualRelayModel()
         manual.start(registration: registration)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        await manual.stop(targetsRelay: {
+            Issue.record("An unsuccessful bind cannot own the existing External Proxy route")
+            return true
+        })
+        #expect(!manual.needsCleanup)
         #expect(!manual.isActive)
         #expect(manual.connectionError?.contains("Another process") == true)
     }
@@ -613,7 +617,11 @@ struct RelayControllerTests {
         let manual = ManualRelayModel()
         manual.start(on: .any)
         var checked = false
-        await manual.stop(targetsRelay: { checked = true; return true })
+        await manual.stop(targetsRelay: {
+            #expect(manual.isListening)
+            checked = true
+            return true
+        })
         #expect(checked)
         #expect(manual.needsCleanup)
         await manual.stop(manuallyRestored: true)
