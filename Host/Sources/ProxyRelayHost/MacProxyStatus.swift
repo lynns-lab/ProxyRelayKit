@@ -1,4 +1,5 @@
 import Foundation
+import Network
 @_spi(ProxyRelayHost) import ProxyRelayKit
 import SystemConfiguration
 
@@ -61,12 +62,22 @@ struct MacProxyStatus: Encodable {
             let other = ["http", "https", "pac"].contains { key in
                 (external[key] as? [String: Any])?["isEnabled"] as? Bool != false
             }
-            let ours = host == "127.0.0.1" && port == Int(IPv4Proxy.port.rawValue)
+            let relayPort = port == Int(IPv4Proxy.port.rawValue)
+            let ours = host == "127.0.0.1" && relayPort
             if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
-                return (.conflict, enabled && active && ours)
+                // A manually entered alias can use the listener without belonging to us.
+                return (.conflict, enabled && active && relayPort && pointsToLoopback(host))
             }
             if active && ours { return (enabled ? .proxyRelay : .paused, enabled) }
             return (.inactive, false)
+        }
+
+        private static func pointsToLoopback(_ host: String) -> Bool {
+            let name = host.lowercased()
+            if name == "localhost" || name == "localhost." { return true }
+            if let address = IPv4Address(host) { return address == .loopback }
+            guard let address = IPv6Address(host), address.isIPv4Mapped else { return false }
+            return address.asIPv4 == .loopback
         }
     }
 

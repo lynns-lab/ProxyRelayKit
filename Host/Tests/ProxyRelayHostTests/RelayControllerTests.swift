@@ -615,6 +615,8 @@ struct RelayControllerTests {
         #expect(manual.needsCleanup)
         #expect((manual.error != nil) == timeout)
         if timeout {
+            await manual.enableExternalProxy(setRoute: setRoute)
+            #expect(changes == [true])
             await manual.stop(targetsRelay: { false }, setRoute: setRoute)
             #expect(manual.isListening)
             #expect(manual.needsCleanup)
@@ -662,6 +664,15 @@ struct RelayControllerTests {
         await manual.stop(targetsRelay: { false }) { _ in Issue.record("Unexpected change after retry") }
         #expect(!manual.inUse)
         #expect(manual.error == nil)
+    }
+
+    @Test(arguments: ["localhost", "LOCALHOST.", "::ffff:127.0.0.1"])
+    func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) throws {
+        let status = try proxyStatus(host: host)
+        #expect(status.targetsRelay == true)
+        #expect(status.externalProxy == .conflict)
+        #expect(try proxyStatus(host: host, paused: true).targetsRelay == false)
+        #expect(try proxyStatus(host: "192.0.2.1").targetsRelay == false)
     }
 
     @Test

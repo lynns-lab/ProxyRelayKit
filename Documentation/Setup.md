@@ -65,5 +65,5 @@ Restore the device's Wi-Fi proxy settings. To remove the automatic relay,
 leave Proxyman open, turn off **Relay automatically with Proxyman** and
 choose **Remove Relay**. This disables the relay's External Proxy route
 and removes its launch agent. Then restart any simulator app that used the SDK.
-The system proxy and launch override stay off. If you enabled MCP during
-setup, it stays enabled until you turn it off in Proxyman.
+Removal leaves the system proxy and launch override unchanged. If you enabled
+MCP during setup, it stays enabled until you turn it off in Proxyman.

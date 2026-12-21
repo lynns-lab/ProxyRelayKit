@@ -109,6 +109,7 @@ final class ManualRelayModel {
     private var route = RouteState.unmanaged
     var needsCleanup: Bool { route == .pending || route == .connected }
     var inspectionFailed: Bool { route == .unverified }
+    var canApply: Bool { isListening && route != .pending && !isBusy }
     private(set) var error: String?
 
     var isActive: Bool { task != nil }
@@ -145,7 +146,7 @@ final class ManualRelayModel {
     func enableExternalProxy(
         setRoute: (Bool) async throws -> Void = RelayController.setManualRoute
     ) async {
-        guard isListening, !isBusy else { return }
+        guard canApply else { return }
         isBusy = true
         defer { isBusy = false }
         do {
@@ -318,7 +319,7 @@ extension MacProxyStatus.Route {
                     Button("Open External Proxy…") { Task { await model.openSettings() } }
                     Button("Remove Relay", role: .destructive) { Task { await model.perform(.teardown) } }
                 } message: {
-                    Text("This disconnects Proxyman from the relay and removes its launch agent. The Mac system proxy stays off.")
+                    Text("This disconnects Proxyman from the relay and removes its launch agent. This leaves the Mac system proxy unchanged.")
                 }
                 if model.snapshot != nil && (!registered || model.manual.inUse) {
                     ManualRelay(model: model.manual).disabled(!model.canChange)
@@ -402,7 +403,7 @@ private struct ManualRelay: View {
             if !model.inUse {
                 Button("Start Relay") { model.start() }
             }
-            if model.isListening {
+            if model.canApply {
                 Button(model.needsCleanup ? "Reapply…" : "Apply to Proxyman…") { confirmSettings = true }
             }
             if model.inUse {
