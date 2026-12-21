@@ -20,7 +20,7 @@ struct CommandResult: Sendable {
 
     func requireSuccess(_ operation: String) throws {
         guard exitCode == 0 else {
-            throw RelayError(localized: "\(operation) (exit \(exitCode)): \(output)")
+            throw RelayError(localized: "\(operation) (exit \(String(exitCode))): \(output)")
         }
     }
 }

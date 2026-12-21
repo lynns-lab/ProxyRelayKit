@@ -11,7 +11,7 @@ enum ProxymanAgent {
         var code: SecStaticCode?
         let status = SecStaticCodeCreateWithPath(url as CFURL, [], &code)
         guard status == errSecSuccess, let code else {
-            throw RelayError(localized: "Could not read the Proxyman signature (\(status)).")
+            throw RelayError(localized: "Could not read the Proxyman signature (\(String(status))).")
         }
         let requirement = try OnDiskCodeRequirement.allOf {
             TeamIdentifier("3X57WP8E8V")
@@ -20,7 +20,7 @@ enum ProxymanAgent {
         }
         let result = SecStaticCodeCheckValidityWithOnDiskRequirement(code: code, flags: [], requirement: requirement)
         guard result.signatureIsValid && result.requirementMatched else {
-            throw RelayError(localized: "Could not verify the Proxyman signature (\(result.failureReason)).")
+            throw RelayError(localized: "Could not verify the Proxyman signature (\(String(result.failureReason))).")
         }
     }
 

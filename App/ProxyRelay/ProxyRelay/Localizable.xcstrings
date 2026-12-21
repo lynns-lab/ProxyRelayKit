@@ -1,14 +1,14 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ (exit %d): %@" : {
+    "%@ (exit %@): %@" : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@（終了コード %d）%@"
+            "value" : "%@（終了コード %@）%@"
           }
         }
       }
@@ -505,14 +505,14 @@
         }
       }
     },
-    "Could not read the Proxyman signature (%d)." : {
+    "Could not read the Proxyman signature (%@)." : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proxyman の署名を読み込めませんでした（%d）。"
+            "value" : "Proxyman の署名を読み込めませんでした（%@）。"
           }
         }
       }
@@ -565,14 +565,14 @@
         }
       }
     },
-    "Could not verify the Proxyman signature (%d)." : {
+    "Could not verify the Proxyman signature (%@)." : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proxyman の署名を検証できませんでした（%d）。"
+            "value" : "Proxyman の署名を検証できませんでした（%@）。"
           }
         }
       }
