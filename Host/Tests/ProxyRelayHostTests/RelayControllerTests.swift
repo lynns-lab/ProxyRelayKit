@@ -1,0 +1,417 @@
+import Darwin
+import Foundation
+import Network
+import Synchronization
+import Testing
+@_spi(ProxyRelayHost) import ProxyRelayKit
+@testable import ProxyRelayHost
+
+struct RelayControllerTests {
+    @Test
+    func concurrentRegistrationLeavesTheCurrentJobAlone() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        let commands = FailedRegistrationCommands(updating: true)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        )
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let directory = open(registration.folder.path, O_RDONLY | O_DIRECTORY)
+        try #require(directory >= 0)
+        defer { close(directory) }
+        try #require(flock(directory, LOCK_EX | LOCK_NB) == 0)
+        await #expect(throws: RelayError.self) { try await registration.setEnabled(false) }
+        #expect(commands.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func failedRegistrationRestoresPreviousInstallation(updating: Bool) async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        let commands = FailedRegistrationCommands(updating: updating)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {
+            try IPv4Proxy.checkAvailable(on: .any)
+        }
+        let manager = FileManager.default
+        let previousBinary = Data("previous relay".utf8)
+        let previousJob = Data("previous plist".utf8)
+        if updating {
+            try manager.createDirectory(at: registration.bundle.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.createDirectory(at: registration.plist.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try previousBinary.write(to: registration.bundle)
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: registration.bundle.path)
+            try previousJob.write(to: registration.plist)
+        }
+
+        await #expect(throws: RelayError.self) { try await registration.setEnabled(true) }
+        if updating {
+            #expect(try Data(contentsOf: registration.bundle) == previousBinary)
+            #expect(try Data(contentsOf: registration.plist) == previousJob)
+            #expect(manager.isExecutableFile(atPath: registration.bundle.path))
+            #expect(commands.calls.withLock { $0 } == ["print", "bootout", "bootstrap", "print", "bootstrap"])
+        } else {
+            #expect(!manager.fileExists(atPath: registration.plist.path))
+            #expect(!manager.fileExists(atPath: registration.bundle.path))
+            #expect(commands.calls.withLock { $0 } == ["print", "bootstrap", "print"])
+        }
+        try manager.removeItem(at: library)
+    }
+
+    @Test
+    func readOnlyLaunchAgentsDirectoryDoesNotPreventRestartingPreviousJob() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        let commands = FailedRegistrationCommands(updating: true, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        )
+        let jobs = registration.plist.deletingLastPathComponent()
+        let manager = FileManager.default
+        try manager.createDirectory(at: jobs, withIntermediateDirectories: true)
+        defer {
+            try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: jobs.path)
+            try? manager.removeItem(at: library)
+        }
+        try Data("original".utf8).write(to: registration.plist)
+        try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: jobs.path)
+        await #expect(throws: CocoaError.self) { try await registration.setEnabled(false) }
+        #expect(commands.calls.withLock { $0 } == ["print", "bootout", "bootstrap"])
+        #expect(try Data(contentsOf: registration.plist) == Data("original".utf8))
+    }
+
+    @Test
+    func timedOutRemovalRestartsTheAgentOnlyIfUnloaded() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: library) }
+        for unloaded in [false, true] {
+            let commands = FailedRegistrationCommands(updating: true, timedOutRemoval: unloaded)
+            let registration = ProxymanAgent.Registration(
+                library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+            )
+            try FileManager.default.createDirectory(at: registration.plist.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data("original".utf8).write(to: registration.plist)
+            await #expect(throws: POSIXError(.ETIMEDOUT)) { try await registration.setEnabled(false) }
+            let expected = ["print", "bootout", "print"] + (unloaded ? ["bootstrap"] : [])
+            #expect(commands.calls.withLock { $0 } == expected)
+            #expect(try Data(contentsOf: registration.plist) == Data("original".utf8))
+        }
+    }
+
+    @Test
+    func publishedSettingsExpireWhenTheListenerReleasesTheFile() throws {
+        let url = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        let settings = RelaySettings(port: 9091, certificate: Data([1, 2]))
+        let writer = try ProxymanAgent.publish(settings, at: url)
+        #expect(try RelaySettings.current(at: url)?.port == 9091)
+        try writer.close()
+        #expect(try RelaySettings.current(at: url) == nil)
+        try FileManager.default.removeItem(at: url)
+    }
+
+    private func proxyStatus(host: String = "", publishedPort: UInt16? = 9090,
+                             systemProxy: Bool = false, override: Bool = false,
+                             registered: Bool = true, paused: Bool = false, listening: Bool = true,
+                             overrideAtLaunch: Bool? = nil) throws -> MacProxyStatus {
+        let relay = RelaySnapshot(registered: registered, proxymanRunning: true, port: publishedPort, systemProxy: systemProxy)
+        return try MacProxyStatus(relay: relay) { name, _ in
+            switch name {
+            case "get_proxy_status":
+                return ["proxyListening": listening, "livePort": 9090 as NSNumber, "systemProxyEnabled": override]
+            case "get_settings":
+                return ["settings": [["key": "proxy.override_system_proxy_at_launch", "value": overrideAtLaunch ?? override]]]
+            case "get_external_proxy":
+                let disabled = ["isEnabled": false]
+                return [
+                    "is_enabled": !host.isEmpty && !paused, "include_host": "", "bypass_host": "",
+                    "http": disabled, "https": disabled, "pac": disabled,
+                    "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
+                ]
+            default:
+                throw RelayError(message: name)
+            }
+        }
+    }
+
+    @Test
+    func setupRoutesOnlyProxymanAndRepeatsWithoutChanges() async throws {
+        let initial = try proxyStatus(systemProxy: true, override: true)
+        #expect(!initial.ready)
+        var writes = [(String, [String: Any])]()
+        let updated = try proxyStatus()
+        try initial.configureSystemProxy { writes.append(($0, $1)) }
+        try await updated.configureRoute(read: { updated }) { writes.append(($0, $1)) }
+        try #require(writes.map(\.0) == ["set_system_proxy", "update_settings", "set_external_proxy"])
+        #expect(writes[0].1["enabled"] as? Bool == false)
+        #expect(writes[1].1["settings"] as? [String: Bool] == ["proxy.override_system_proxy_at_launch": false])
+        let route = writes[2].1
+        #expect(route["kind"] as? String == "socks")
+        #expect(route["host"] as? String == "127.0.0.1")
+        #expect(route["port"] as? Int == 19080)
+        #expect(route["enabled"] as? Bool == true)
+        #expect(route["is_feature_enabled"] as? Bool == true)
+        let result = try proxyStatus(host: "127.0.0.1")
+        #expect(result.ready)
+        try result.configureSystemProxy { name, _ in Issue.record("Unexpected change: \(name)") }
+        try await result.configureRoute(read: { result }) { name, _ in Issue.record("Unexpected change: \(name)") }
+    }
+
+    @Test
+    func setupLeavesOtherProxiesAndUnavailableRelaysAlone() async throws {
+        let cold = try MacProxyStatus(relay: RelaySnapshot(systemProxy: true), tools: nil)
+        #expect(throws: RelayError.self) { try cold.checkSetup() }
+        try MacProxyStatus(relay: RelaySnapshot(systemProxy: false), tools: nil).checkSetup()
+        for status in try [proxyStatus(host: "proxy.example"), proxyStatus(systemProxy: true),
+                           proxyStatus(publishedPort: nil), proxyStatus(publishedPort: 9091)] {
+            #expect(!status.ready)
+            await #expect(throws: RelayError.self) {
+                try await status.configureRoute(read: { status }) { name, _ in Issue.record("Unexpected change: \(name)") }
+            }
+        }
+    }
+
+    @Test
+    func wildcardListenerAlsoOccupiesTheLoopbackPort() throws {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        try #require(fd >= 0)
+        defer { close(fd) }
+        try #require(listen(fd, 1) == 0)
+        var address = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let result = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+        }
+        try #require(result == 0 && address.sin_addr.s_addr == INADDR_ANY)
+        let port = try #require(NWEndpoint.Port(rawValue: UInt16(bigEndian: address.sin_port)))
+        #expect(throws: RelayError.self) { try IPv4Proxy.checkAvailable(on: port) }
+    }
+
+    @Test
+    func teardownChecksRegistrationAndTheSOCKSEntryIndependently() throws {
+        var registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false)) {
+            throw POSIXError(.EADDRINUSE)
+        }
+        let unregistered = try proxyStatus(host: "127.0.0.1", publishedPort: nil, registered: false)
+        #expect(try !unregistered.shouldRemoveRelay(registration))
+        let stale = try proxyStatus(host: "127.0.0.1", publishedPort: nil)
+        #expect(throws: POSIXError(.EADDRINUSE)) { _ = try stale.shouldRemoveRelay(registration) }
+        registration.runner = FailedRegistrationCommands(updating: true)
+        registration.checkPort = { try IPv4Proxy.checkAvailable(on: .any) }
+        #expect(try unregistered.shouldRemoveRelay(registration))
+        let paused = try proxyStatus(host: "127.0.0.1", paused: true)
+        #expect(!paused.ready)
+        #expect(try paused.shouldRemoveRelay(registration))
+        #expect(paused.usesRelay)
+        let conflict = try proxyStatus(host: "proxy.example")
+        #expect(throws: RelayError.self) { _ = try conflict.shouldRemoveRelay(registration) }
+    }
+
+    @Test(arguments: [false, true])
+    func startupFailureOnlyRemovesNewRegistrations(installed: Bool) async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {
+            try IPv4Proxy.checkAvailable(on: .any)
+        }
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        if installed { try await registration.setEnabled(true) }
+        let initial = try proxyStatus(publishedPort: nil, registered: installed)
+        await #expect(throws: POSIXError(.EIO)) {
+            _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
+                                                       read: { throw POSIXError(.EIO) },
+                                                       write: { name, _ in Issue.record("Unexpected change: \(name)") })
+        }
+        #expect(FileManager.default.fileExists(atPath: registration.plist.path) == installed)
+        #expect(FileManager.default.fileExists(atPath: registration.bundle.path) == installed)
+        #expect(commands.calls.withLock { $0.contains("bootout") } == !installed)
+    }
+
+    @Test
+    func setupRejectsAnUnrelatedApplicationBeforeLaunchingIt() {
+        #expect(throws: RelayError.self) { try ProxymanAgent.validateApplication(at: Bundle.main.bundleURL) }
+    }
+
+    @Test
+    func setupRollsBackIfAnotherRouteAppearsDuringStartup() async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {
+            try IPv4Proxy.checkAvailable(on: .any)
+        }
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let initial = try proxyStatus(publishedPort: nil, registered: false)
+        let conflict = try proxyStatus(host: "proxy.example")
+        await #expect(throws: RelayError.self) {
+            _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
+                                                       read: { conflict },
+                                                       write: { name, _ in Issue.record("Unexpected change: \(name)") })
+        }
+        #expect(commands.calls.withLock { $0.contains("bootout") })
+        #expect(!FileManager.default.fileExists(atPath: registration.plist.path))
+    }
+
+    @Test(arguments: [false, true])
+    func setupRestartsAStaleRelayOnceTheLivePortIsKnown(installed: Bool) async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: installed, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {
+            try IPv4Proxy.checkAvailable(on: .any)
+        }
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let initial = try proxyStatus(publishedPort: installed ? 9091 : nil, registered: installed, listening: false)
+        let stale = try proxyStatus(publishedPort: 9091)
+        let ready = try proxyStatus(host: "127.0.0.1")
+        let status = try await RelayController.configureRelay(initial, registration: registration, removing: false,
+            read: { commands.calls.withLock { $0.contains("bootout") } ? ready : stale },
+            write: { name, _ in Issue.record("Unexpected change: \(name)") })
+        #expect(status.ready)
+        #expect(commands.calls.withLock { $0.filter { $0 == "bootout" }.count } == 1)
+    }
+
+    @Test
+    func setupChecksThePortBeforeChangingProxymanSettings() async throws {
+        let status = try proxyStatus(publishedPort: nil, systemProxy: true, override: true, registered: false)
+        let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false)) {
+            throw POSIXError(.EADDRINUSE)
+        }
+        await #expect(throws: POSIXError(.EADDRINUSE)) {
+            _ = try await RelayController.configureRelay(status, registration: registration, removing: false,
+                                                       read: { status },
+                                                       write: { name, _ in Issue.record("Unexpected change: \(name)") })
+        }
+    }
+
+    @Test
+    func setupDisablesTheSystemProxyBeforeWaitingForTheRelay() async throws {
+        let status = try proxyStatus(publishedPort: nil, systemProxy: true, override: true)
+        let commands = FailedRegistrationCommands(updating: true)
+        let registration = ProxymanAgent.Registration(runner: commands)
+        var writes = [String]()
+        await #expect(throws: POSIXError(.ETIMEDOUT)) {
+            _ = try await RelayController.configureRelay(status, registration: registration, removing: false,
+                                                       read: { status }) { name, _ in
+                writes.append(name)
+                if name == "set_system_proxy" { throw POSIXError(.ETIMEDOUT) }
+            }
+        }
+        #expect(writes == ["set_system_proxy"])
+        #expect(commands.calls.withLock { $0 } == ["print"])
+    }
+
+    @Test
+    func setupRechecksTheRouteAfterChangingSystemSettings() async throws {
+        let initial = try proxyStatus()
+        for changed in try [proxyStatus(host: "proxy.example"), proxyStatus(overrideAtLaunch: true),
+                            proxyStatus(systemProxy: true, override: true),
+                            proxyStatus(systemProxy: false, override: true), proxyStatus(systemProxy: true)] {
+            await #expect(throws: RelayError.self) {
+                try await initial.configureRoute(read: { changed }) { name, _ in
+                    Issue.record("Unexpected change: \(name)")
+                }
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func failedRouteWriteKeepsANewRelayOnlyIfTheOutcomeIsUncertain(timeout: Bool) async throws {
+        let library = URL.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let commands = FailedRegistrationCommands(updating: false, failFirstBootstrap: false)
+        let registration = ProxymanAgent.Registration(
+            library: library, applicationSupport: library, source: URL(filePath: "/bin/echo"), runner: commands
+        ) {
+            try IPv4Proxy.checkAvailable(on: .any)
+        }
+        try FileManager.default.createDirectory(at: registration.folder, withIntermediateDirectories: true)
+        let initial = try proxyStatus(publishedPort: nil, registered: false)
+        let inactive = try proxyStatus()
+        await #expect(throws: RelayError.self) {
+            _ = try await RelayController.configureRelay(initial, registration: registration, removing: false,
+                                                       read: { inactive }) { name, _ in
+                #expect(name == "set_external_proxy")
+                if timeout { throw POSIXError(.ETIMEDOUT) }
+                throw RelayError(message: "Setting rejected")
+            }
+        }
+        #expect(commands.calls.withLock { $0.contains("bootout") } == !timeout)
+    }
+
+    @Test
+    func structuredOutputExcludesDiagnosticsButRetainsFailureDetails() throws {
+        let runner = CommandRunner(separateStandardError: true)
+        let success = try runner.run("/bin/sh", ["-c", "echo warning >&2; echo '{}'"])
+        #expect(success.output == "{}\n")
+        let failure = try runner.run("/bin/sh", ["-c", "echo unavailable >&2; exit 1"])
+        #expect(failure.exitCode == 1)
+        #expect(failure.output == "unavailable\n")
+    }
+
+    @Test
+    func usbProxyAddressesFollowEachWiredDeviceAndExcludeTheVPN() throws {
+        let listing = Data("""
+        {"result":{"devices":[
+          {"identifier":"a","properties":{"state":{"name":"Phone"},"hardware":{"deviceType":"iPhone"},
+            "connection":{"transportType":"wired","tunnelIPAddressString":"fd12:1234::1"}}},
+          {"identifier":"b","properties":{"connection":{"transportType":"localNetwork","tunnelIPAddressString":"fd13::1"}}},
+          {"identifier":"c","hardwareProperties":{"deviceType":"iPad"},
+            "properties":{"connection":{"transportType":"wired","tunnelIPAddressString":"fd14::1"}}},
+          {"identifier":"d","properties":{"connection":{"transportType":"wired"}}},
+          {"identifier":"e","properties":{"connection":{"transportType":"wired","state":"disconnected"}}},
+          {"identifier":"f","connectionProperties":{"transportType":"wired","tunnelState":"disconnected"}}
+        ]}}
+        """.utf8)
+        let devices = try USBDevice.devices(from: listing, addresses: ["fd12:1234:0:1::2", "fd13::2", "fd12:1234::2"])
+        #expect(devices == [
+            USBDevice(id: "a", name: "Phone", proxyAddress: "fd12:1234::2", deviceType: "iPhone"),
+            USBDevice(id: "c", name: "c", proxyAddress: nil, deviceType: "iPad"),
+            USBDevice(id: "d", name: "d", proxyAddress: nil)
+        ])
+        #expect(devices.map(\.symbol) == ["iphone", "ipad", "cable.connector"])
+    }
+
+}
+
+private final class FailedRegistrationCommands: CommandRunning {
+    let calls = Mutex<[String]>([])
+    let updating: Bool
+    let timedOutRemoval: Bool?
+    let failFirstBootstrap: Bool
+
+    init(updating: Bool, timedOutRemoval: Bool? = nil, failFirstBootstrap: Bool = true) {
+        self.updating = updating
+        self.timedOutRemoval = timedOutRemoval
+        self.failFirstBootstrap = failFirstBootstrap
+    }
+
+    func run(_ executable: String, _ arguments: [String]) throws -> CommandResult {
+        try calls.withLock { calls in
+            guard executable == "/bin/launchctl", let command = arguments.first else {
+                throw RelayError(message: "Unexpected command")
+            }
+            let firstBootstrap = command == "bootstrap" && !calls.contains("bootstrap")
+            calls.append(command)
+            if let timedOutRemoval {
+                if command == "bootout" { throw POSIXError(.ETIMEDOUT) }
+                let absent = command == "print" && calls.contains("bootout") && timedOutRemoval
+                return CommandResult(exitCode: absent ? 113 : 0, output: "")
+            }
+            if failFirstBootstrap && firstBootstrap { return CommandResult(exitCode: 5, output: "Bootstrap failed") }
+            if !failFirstBootstrap, command == "print",
+               let last = calls.last(where: { $0 == "bootstrap" || $0 == "bootout" }) {
+                return CommandResult(exitCode: last == "bootstrap" ? 0 : 113, output: "")
+            }
+            let absent = command == "print" && (!updating || calls.contains("bootout"))
+            return CommandResult(exitCode: absent ? 113 : 0, output: "")
+        }
+    }
+}

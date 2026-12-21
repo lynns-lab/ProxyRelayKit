@@ -1,0 +1,161 @@
+import Foundation
+@_spi(ProxyRelayHost) import ProxyRelayKit
+import SystemConfiguration
+
+struct RelaySnapshot: Equatable {
+    var registered = false
+    var proxymanRunning = false
+    var port: UInt16?
+    var systemProxy: Bool?
+    var error: String?
+
+    @concurrent
+    static func read() async -> Self {
+        var result = Self()
+        result.proxymanRunning = ProxymanAgent.runningApp != nil
+        result.registered = FileManager.default.fileExists(atPath: ProxymanAgent.registration.plist.path)
+        do {
+            result.port = try RelaySettings.current(at: ProxymanAgent.settingsURL)?.port
+        } catch {
+            result.error = error.localizedDescription
+        }
+        if let proxies = SCDynamicStoreCopyProxies(nil) as? [String: Any] {
+            let keys = [kSCPropNetProxiesHTTPEnable, kSCPropNetProxiesHTTPSEnable, kSCPropNetProxiesSOCKSEnable,
+                        kSCPropNetProxiesProxyAutoConfigEnable, kSCPropNetProxiesProxyAutoDiscoveryEnable]
+            result.systemProxy = keys.contains { (proxies[$0 as String] as? NSNumber)?.boolValue == true }
+        }
+        return result
+    }
+}
+
+struct MacProxyStatus: Encodable {
+    enum Route: String, Encodable {
+        case inactive, paused, proxyRelay, conflict
+
+        init(external: [String: Any]) throws {
+            guard let enabled = external["is_enabled"] as? Bool,
+                  let include = external["include_host"] as? String,
+                  let bypass = external["bypass_host"] as? String,
+                  let socks = external["socks"] as? [String: Any],
+                  let active = socks["isEnabled"] as? Bool,
+                  let auth = socks["isRequireAuth"] as? Bool,
+                  let host = socks["host"] as? String, let port = socks["port"] as? Int else {
+                throw RelayError(message: "Could not read the External Proxy settings from Proxyman.")
+            }
+            // Even an inactive profile may hold settings we cannot recover from a redacted response.
+            let other = ["http", "https", "pac"].contains { key in
+                (external[key] as? [String: Any])?["isEnabled"] as? Bool != false
+            }
+            let ours = host == "127.0.0.1" && port == Int(IPv4Proxy.port.rawValue)
+            if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
+                self = .conflict
+            } else if active && ours {
+                self = enabled ? .proxyRelay : .paused
+            } else {
+                self = .inactive
+            }
+        }
+    }
+
+    let registered: Bool
+    let proxymanRunning: Bool
+    let proxymanPort: UInt16?
+    let publishedProxymanPort: UInt16?
+    let relayPort: UInt16?
+    let systemProxy: Bool?
+    let proxymanSystemProxy: Bool?
+    let overrideAtLaunch: Bool?
+    let externalProxy: Route?
+    var relayListening: Bool {
+        registered && proxymanRunning && proxymanPort != nil && publishedProxymanPort == proxymanPort
+    }
+
+    private(set) var ready = false
+
+    init(relay: RelaySnapshot, tools: ((String, [String: Any]) throws -> [String: Any])?) throws {
+        if let error = relay.error { throw RelayError(message: error) }
+        registered = relay.registered
+        proxymanRunning = relay.proxymanRunning
+        systemProxy = relay.systemProxy
+        publishedProxymanPort = relay.port
+        relayPort = relay.port == nil ? nil : IPv4Proxy.port.rawValue
+        guard let tools else {
+            proxymanPort = nil
+            proxymanSystemProxy = nil
+            overrideAtLaunch = nil
+            externalProxy = nil
+            return
+        }
+        let proxy = try tools("get_proxy_status", [:])
+        let key = "proxy.override_system_proxy_at_launch"
+        let preferences = try tools("get_settings", ["keys": [key]])
+        guard let listening = proxy["proxyListening"] as? Bool,
+              let enabled = proxy["systemProxyEnabled"] as? Bool,
+              let settings = preferences["settings"] as? [[String: Any]],
+              let auto = settings.first(where: { $0["key"] as? String == key })?["value"] as? Bool else {
+            throw RelayError(message: "Could not read the proxy settings from Proxyman.")
+        }
+        proxymanPort = listening ? (proxy["livePort"] as? UInt16) : nil
+        proxymanSystemProxy = enabled
+        overrideAtLaunch = auto
+        externalProxy = try Route(external: tools("get_external_proxy", [:]))
+        ready = relayListening
+            && relay.systemProxy == false && !enabled && !auto && externalProxy == .proxyRelay
+    }
+
+    func checkSetup() throws {
+        guard externalProxy != .conflict else {
+            throw RelayError(message: "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay.")
+        }
+        guard systemProxy == false || proxymanSystemProxy == true else {
+            throw RelayError(message: "Could not confirm that the Mac system proxy is off.")
+        }
+    }
+
+    var usesRelay: Bool { externalProxy == .proxyRelay || externalProxy == .paused }
+
+    func shouldRemoveRelay(_ registration: ProxymanAgent.Registration) throws -> Bool {
+        // Another service can use the same SOCKS endpoint when ProxyRelay isn't installed.
+        guard try registered || registration.isLoaded() else { return false }
+        guard externalProxy != .conflict else {
+            throw RelayError(message: "A different External Proxy configuration is in use. Resolve the conflict before removing the relay.")
+        }
+        if usesRelay && publishedProxymanPort == nil { try registration.checkPort() }
+        return true
+    }
+
+    func checkSystemProxyOff() throws {
+        try checkSetup()
+        guard systemProxy == false, proxymanSystemProxy == false, overrideAtLaunch == false else {
+            throw RelayError(message: "Could not confirm that the Mac system proxy and Proxyman’s launch override are off.")
+        }
+    }
+
+    private func checkListener() throws {
+        try checkSystemProxyOff()
+        guard relayListening else {
+            throw RelayError(message: "Proxyman or the relay is not listening.")
+        }
+    }
+
+    func configureSystemProxy(_ write: (String, [String: Any]) throws -> Void) throws {
+        try checkSetup()
+        if proxymanSystemProxy == true { try write("set_system_proxy", ["enabled": false]) }
+        if overrideAtLaunch == true {
+            try write("update_settings", ["settings": ["proxy.override_system_proxy_at_launch": false]])
+        }
+    }
+
+    func configureRoute(read: () async throws -> MacProxyStatus, write: (String, [String: Any]) throws -> Void) async throws {
+        try checkListener()
+        if externalProxy != .proxyRelay {
+            let latest = try await read()
+            try latest.checkListener()
+            guard latest.externalProxy != .proxyRelay else { return }
+            try write("set_external_proxy", [
+                "kind": "socks", "host": "127.0.0.1", "port": Int(IPv4Proxy.port.rawValue),
+                "enabled": true, "is_feature_enabled": true
+            ])
+        }
+    }
+}

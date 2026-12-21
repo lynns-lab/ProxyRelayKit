@@ -3,8 +3,8 @@ import Foundation
 import Network
 import Security
 
-package struct RelaySettings: Codable, Sendable {
-    package static func file(in applicationSupport: URL) -> URL {
+@_spi(ProxyRelayHost) public struct RelaySettings: Codable, Sendable {
+    public static func file(in applicationSupport: URL) -> URL {
         applicationSupport.appending(component: "ProxyRelay", directoryHint: .isDirectory)
             .appending(component: "SimulatorProxy.plist", directoryHint: .notDirectory)
     }
@@ -18,15 +18,15 @@ package struct RelaySettings: Codable, Sendable {
         return file(in: home.appending(path: directory.dropFirst(2), directoryHint: .isDirectory))
     }
 
-    package let port: UInt16
-    package let certificate: Data
+    public let port: UInt16
+    let certificate: Data
 
-    package init(port: UInt16, certificate: Data) {
+    public init(port: UInt16, certificate: Data) {
         self.port = port
         self.certificate = certificate
     }
 
-    package static func current(at url: URL) throws -> Self? {
+    public static func current(at url: URL) throws -> Self? {
         let file: FileHandle
         do {
             file = try FileHandle(forReadingFrom: url)

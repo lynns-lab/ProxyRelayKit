@@ -5,7 +5,7 @@ import Network
 import Testing
 import WebKit
 
-@testable import ProxyRelayKit
+@_spi(ProxyRelayHost) @testable import ProxyRelayKit
 
 @Suite(.serialized)
 struct SimulatorProxyTests {
