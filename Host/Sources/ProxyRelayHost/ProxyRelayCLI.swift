@@ -1,6 +1,19 @@
 import Foundation
 
-package enum ProxyRelayCLI {
+@_spi(AppBootstrap) public enum ProxyRelayCLI {
+    /// Handles the background job or an explicit command without opening a window.
+    @MainActor
+    public static func runIfRequested() {
+        let arguments = CommandLine.arguments.dropFirst()
+        guard arguments.first == "--cli" || isAgent else { return }
+        Task { exit(await run(Array(arguments.dropFirst()))) }
+        dispatchMain()
+    }
+
+    private static var isAgent: Bool {
+        ProcessInfo.processInfo.environment[ProxymanAgent.agentEnvironmentKey] == "1"
+    }
+
     private static let help = """
         Usage: proxyrelay <command>
           status [--json]               Inspect the Mac without changing settings.
@@ -12,12 +25,6 @@ package enum ProxyRelayCLI {
         --enable-mcp enables Proxyman's MCP server persistently. No certificates are installed.
         """
 
-    private struct Devices: Encodable {
-        let devices: [USBDevice]
-        let wifiAddress: String?
-        let proxymanPort: UInt16?
-    }
-
     private static func json(_ result: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -27,7 +34,7 @@ package enum ProxyRelayCLI {
     package static func run(_ arguments: [String]) async -> Int32 {
         let machine = arguments.contains("--json")
         do {
-            if ProcessInfo.processInfo.environment[ProxymanAgent.agentEnvironmentKey] == "1" {
+            if isAgent {
                 try await ProxymanAgent.follow()
                 return 0
             }
@@ -68,20 +75,13 @@ package enum ProxyRelayCLI {
     }
 
     private static func listDevices(machine: Bool) async throws {
-        var host: ProxymanAgent.ProxyHost?
-        var devices = [USBDevice]()
-        var errors = [String]()
-        do { host = try await ProxymanAgent.currentHost() }
-        catch { errors.append(error.localizedDescription) }
-        do { devices = try await USBDevice.connected() }
-        catch { errors.append(error.localizedDescription) }
+        let (result, errors) = await DeviceLookup.read()
         if machine {
-            let result = Devices(devices: devices, wifiAddress: host?.ip, proxymanPort: host?.port)
             FileHandle.standardOutput.write(try json(result))
         } else {
-            print("Proxyman host: \(host?.ip ?? "unavailable")")
-            print("Proxyman port: \(host?.port.description ?? "unavailable")")
-            for device in devices {
+            print("Proxyman host: \(result.wifiAddress ?? "unavailable")")
+            print("Proxyman port: \(result.proxymanPort?.description ?? "unavailable")")
+            for device in result.devices {
                 print("\(device.name)\t\(device.id)\t\(device.proxyAddress ?? "unavailable")")
             }
         }
