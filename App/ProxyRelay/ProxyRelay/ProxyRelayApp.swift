@@ -11,9 +11,11 @@ enum ProxyRelayEntry {
 }
 
 struct ProxyRelayApp: App {
+    @NSApplicationDelegateAdaptor(ProxyRelayDelegate.self) private var delegate
+
     var body: some Scene {
         Window("ProxyRelay", id: "proxyrelay") {
-            ContentView()
+            ContentView(delegate: delegate)
         }
         .defaultSize(width: 550, height: 540)
         .windowResizability(.contentMinSize)

@@ -554,6 +554,29 @@ struct RelayControllerTests {
         #expect(failure.output == "unavailable\n")
     }
 
+    @Test(arguments: [RelayController.Action.setup, .teardown]) @MainActor
+    func quitWaitsForChangesAndRefreshingPreservesFailures(action: RelayController.Action) async throws {
+        let model = RelayModel()
+        var replied = false
+        await model.perform(action) { _, _ in
+            let decision = model.requestTermination { replied = true }
+            #expect(decision == .terminateLater)
+            #expect(!replied)
+            throw RelayError(message: "Could not restore the relay")
+        }
+        #expect(replied)
+        let ready = try proxyStatus(host: "127.0.0.1")
+        await model.perform(.status) { _, _ in
+            let decision = model.requestTermination { Issue.record("Unexpected reply") }
+            #expect(decision == .terminateNow)
+            return ready
+        }
+        #expect(model.status?.ready == true)
+        #expect(model.changeError == "Could not restore the relay")
+        await model.perform(.setup) { _, _ in ready }
+        #expect(model.changeError == nil)
+    }
+
     @Test @MainActor
     func deviceListPreservesEachAvailableResultAndCanRefreshAfterFailure() async throws {
         let host = try #require(try ProxymanAgent.ProxyHost(status: [

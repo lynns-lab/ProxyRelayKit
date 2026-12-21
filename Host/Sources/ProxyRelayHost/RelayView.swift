@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import SwiftUI
 
@@ -5,7 +6,9 @@ import SwiftUI
 final class RelayModel {
     private(set) var status: MacProxyStatus?
     private(set) var operation: RelayController.Action?
-    private(set) var errorMessage: String?
+    private(set) var statusError: String?
+    var changeError: String?
+    @ObservationIgnored private var terminationReply: (() -> Void)?
     var enableMCP = false
 
     var title: String {
@@ -15,7 +18,7 @@ final class RelayModel {
         case .status: return "Checking Connection"
         case nil: break
         }
-        guard let status else { return errorMessage == nil ? "Checking Connection" : "Status Unavailable" }
+        guard let status else { return "Status Unavailable" }
         if status.ready { return "Relay Ready" }
         if status.externalProxy == .conflict { return "External Proxy Conflict" }
         if !status.registered { return "Relay Not Installed" }
@@ -23,18 +26,49 @@ final class RelayModel {
         return "Relay Not Ready"
     }
 
-    func perform(_ action: RelayController.Action) async {
+    func requestTermination(reply: @escaping () -> Void) -> NSApplication.TerminateReply {
+        guard operation == .setup || operation == .teardown else { return .terminateNow }
+        terminationReply = reply
+        return .terminateLater
+    }
+
+    func perform(
+        _ action: RelayController.Action,
+        manage: @MainActor (RelayController.Action, Bool) async throws -> MacProxyStatus = {
+            try await RelayController.manage($0, enableMCP: $1)
+        }
+    ) async {
         guard operation == nil else { return }
         operation = action
-        defer { operation = nil }
-        errorMessage = nil
+        defer {
+            operation = nil
+            let reply = terminationReply
+            terminationReply = nil
+            reply?()
+        }
+        statusError = nil
+        if action != .status { changeError = nil }
         do {
-            status = try await RelayController.manage(action, enableMCP: action == .setup && enableMCP)
+            status = try await manage(action, action == .setup && enableMCP)
             if action == .setup { enableMCP = false }
         } catch {
             status = nil
-            errorMessage = error.localizedDescription
+            if action == .status {
+                statusError = error.localizedDescription
+            } else {
+                changeError = error.localizedDescription
+            }
         }
+    }
+}
+
+/// Keeps the active setup or removal alive when the window closes.
+@MainActor
+@_spi(AppBootstrap) public final class ProxyRelayDelegate: NSObject, NSApplicationDelegate {
+    fileprivate let model = RelayModel()
+
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        model.requestTermination { sender.reply(toApplicationShouldTerminate: true) }
     }
 }
 
@@ -52,9 +86,11 @@ extension MacProxyStatus.Route {
 /// The Mac app's controls for the shared relay.
 @_spi(AppBootstrap) public struct RelayView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = RelayModel()
+    @Bindable private var model: RelayModel
 
-    public init() {}
+    public init(delegate: ProxyRelayDelegate) {
+        model = delegate.model
+    }
 
     public var body: some View {
         Form {
@@ -75,7 +111,15 @@ extension MacProxyStatus.Route {
                     }
                     .keyboardShortcut("r")
                 }
-                if let error = model.errorMessage {
+                if let error = model.changeError {
+                    HStack {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .textSelection(.enabled)
+                        Spacer()
+                        Button("Dismiss") { model.changeError = nil }
+                    }
+                }
+                if let error = model.statusError, error != model.changeError {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .textSelection(.enabled)
                 }

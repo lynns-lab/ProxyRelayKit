@@ -2,10 +2,12 @@
 import SwiftUI
 
 struct ContentView: View {
+    let delegate: ProxyRelayDelegate
+
     var body: some View {
         TabView {
             Tab("Relay", systemImage: "arrow.triangle.swap") {
-                RelayView()
+                RelayView(delegate: delegate)
             }
             Tab("Devices", systemImage: "iphone.and.ipad") {
                 DevicesView()
