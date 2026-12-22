@@ -36,6 +36,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "CFBundleExecutable": build_dmg.APP_NAME,
                     "CFBundleIdentifier": "com.example.proxyrelay-release-fixture",
                     "CFBundlePackageType": "APPL",
+                    "CFBundleShortVersionString": "1.2.3",
                     "CFBundleVersion": "1",
                 },
                 output,
@@ -104,6 +105,14 @@ class PackageReleaseTests(unittest.TestCase):
         result = self.run_package("--version", "v1.2.3", "--dist-root", str(dist))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not arm64-only", result.stderr)
+
+    def test_version_mismatch_does_not_create_a_mislabeled_dmg(self):
+        output = self.root / "wrong-version"
+        result = self.run_package("--version", "v1.2.4", "--dist-root", str(self.dist), "--output-dir", str(output))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("1.2.3", result.stderr)
+        self.assertIn("1.2.4", result.stderr)
+        self.assertFalse(output.exists())
 
     def test_source_app_cannot_be_used_as_output_directory(self):
         result = self.run_package(

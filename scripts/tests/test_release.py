@@ -21,6 +21,7 @@ class PrepareReleaseTests(unittest.TestCase):
         self.sha = "a" * 40
         self.tag = {"ref": f"refs/tags/{self.version}", "object": {"type": "commit", "sha": self.sha}}
         self.repository = "lynns-lab/ProxyRelayKit"
+        self.upload_url = f"https://uploads.github.com/repos/{self.repository}/releases/42/assets"
         self.dmg_name = "ProxyRelay_1.2.3-beta.1.dmg"
         (self.directory / self.dmg_name).write_bytes(b"signed-dmg-fixture")
         self.dmg_hash = release.digest(self.directory / self.dmg_name)
@@ -76,6 +77,7 @@ class PrepareReleaseTests(unittest.TestCase):
             "id": 42, "body": "Approved release notes", "name": "Release title",
             "tag_name": self.version, "draft": True, "prerelease": True,
             "target_commitish": self.sha, "html_url": "https://example.invalid/draft",
+            "upload_url": self.upload_url + "{?name,label}",
             "assets": [{"name": name, "state": "uploaded", "digest": f"sha256:{value}"} for name, value in self.hashes.items()],
         }
         return {**result, **changes}
@@ -93,8 +95,10 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertEqual(self.create(), "https://example.invalid/draft")
         commands = [args for args in self.calls if args[0] == "gh"]
         self.assertEqual(len(commands), 3)
-        self.assertTrue(all(command[:4] == ["gh", "release", "upload", self.version] for command in commands))
-        self.assertTrue(all("--clobber" not in command for command in commands))
+        for command, name in zip(commands, self.hashes):
+            self.assertEqual(command[:4], ["gh", "api", "--method", "POST"])
+            self.assertIn(f"{self.upload_url}?name={name}", command)
+            self.assertEqual(command[command.index("--input") + 1], str(self.directory / name))
         patch.assert_called_once_with(self.repository, 42, {
             "tag_name": self.version, "target_commitish": self.sha,
             "prerelease": True, "draft": False,
@@ -144,14 +148,16 @@ class PrepareReleaseTests(unittest.TestCase):
 
     def test_partial_upload_retry_only_uploads_missing_files(self):
         complete = self.created_draft()
-        partial = self.created_draft(assets=complete["assets"][:1])
+        interrupted = {"id": 73, "name": "release-info.json", "state": "starter", "size": 0}
+        partial = self.created_draft(assets=[complete["assets"][0], interrupted])
         with mock.patch.object(release, "api", side_effect=[partial, [self.tag], complete, [self.tag], {
             "object": {"type": "commit", "sha": self.sha}
         }]), mock.patch.object(release, "patch_release", return_value={**complete, "draft": False}):
             self.create()
-        uploads = [args for args in self.calls if args[:3] == ["gh", "release", "upload"]]
-        self.assertEqual(len(uploads), 2)
-        self.assertNotIn(str(self.directory / self.dmg_name), [args[4] for args in uploads])
+        delete, *uploads = [args for args in self.calls if args[0] == "gh"]
+        self.assertEqual(delete, ["gh", "api", "--method", "DELETE", f"repos/{self.repository}/releases/assets/73"])
+        self.assertEqual({Path(args[args.index("--input") + 1]).name for args in uploads},
+                         {"release-info.json", "SHA256SUMS"})
 
     def test_upload_failure_leaves_draft_unpublished(self):
         def fail_upload(arguments, **kwargs):
@@ -243,6 +249,19 @@ class PrepareReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(release.ReleaseError, "upload/digest mismatch"):
                 self.create()
             patch.assert_not_called()
+
+    def test_missing_or_moved_tag_prevents_upload_and_publication(self):
+        draft = self.created_draft()
+        for tag in ([], [{**self.tag, "object": {"type": "commit", "sha": "b" * 40}}]):
+            with self.subTest(tag=tag), mock.patch.object(release, "patch_release") as patch:
+                with mock.patch.object(release, "api", side_effect=[draft, tag]):
+                    with self.assertRaisesRegex(release.ReleaseError, "missing or differs"):
+                        self.create()
+                with mock.patch.object(release, "api", side_effect=[draft, [self.tag], draft, tag]):
+                    with self.assertRaisesRegex(release.ReleaseError, "missing or differs"):
+                        self.create()
+                patch.assert_not_called()
+        self.assertFalse(any(args[0] == "gh" for args in self.calls))
 
     def test_published_tag_is_verified(self):
         draft = self.created_draft()
@@ -341,16 +360,6 @@ class ReleaseTagTests(unittest.TestCase):
                     release.prepare_draft(self.version, self.sha, False)
                 update.assert_not_called()
             run.assert_not_called()
-
-    def test_publish_requires_tag_before_upload_and_after_upload(self):
-        with mock.patch.object(release, "validate_artifacts", return_value={}), \
-                mock.patch.object(release, "run") as run, mock.patch.object(release, "patch_release") as update:
-            for responses in ([self.draft, []], [self.draft, [self.tag], self.draft, []]):
-                with mock.patch.object(release, "api", side_effect=responses):
-                    with self.assertRaisesRegex(release.ReleaseError, "missing or differs"):
-                        release.publish_draft(Path("unused"), self.version, self.sha, "unused", 42, False)
-            run.assert_not_called()
-            update.assert_not_called()
 
 
 if __name__ == "__main__":

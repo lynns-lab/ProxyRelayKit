@@ -69,10 +69,11 @@ if [[ -z "$version" ]]; then
   usage
   exit 1
 fi
-if [[ ! "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?(\+[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?$ ]]; then
+if [[ ! "$version" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)(-[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?(\+[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?$ ]]; then
   echo "--version must be a release version such as v1.2.3 or v1.2.3-beta.1." >&2
   exit 1
 fi
+marketing_version="${BASH_REMATCH[1]}"
 if [[ -n "$notary_profile" && -z "$signing_identity" ]]; then
   echo "--notary-profile requires --signing-identity so the DMG can be signed before notarization." >&2
   usage
@@ -108,6 +109,12 @@ for path in "$app_path" "$binary_path"; do
     exit 1
   fi
 done
+
+app_version="$(plutil -extract CFBundleShortVersionString raw "$app_path/Contents/Info.plist")"
+if [[ "$app_version" != "$marketing_version" ]]; then
+  echo "Staged $app_name version $app_version does not match $version." >&2
+  exit 1
+fi
 
 if [[ "$(lipo -archs "$binary_path")" != "arm64" ]]; then
   echo "${app_name} is not arm64-only." >&2

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import urlencode
 
 
 VERSION_PATTERN = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
@@ -198,14 +199,18 @@ def publish_draft(directory: Path, version: str, source_sha: str, dmg_sha256: st
         return confirm_publication(repository, release, version, source_sha, checksums, prerelease)
     require_draft(release, version, source_sha, prerelease)
     require_tag(repository, version, source_sha)
+    # Upload to the draft fetched by ID, even if someone reuses its tag.
+    upload_url = release["upload_url"].partition("{")[0]
     for name, checksum in checksums.items():
         existing = [asset for asset in release["assets"] if asset["name"] == name]
-        if existing:
-            # Rerunning the failed publish job reuses the same signed artifact.
-            # Never overwrite a different upload under the same asset name.
+        if len(existing) == 1 and existing[0]["state"] == "starter" and existing[0]["size"] == 0:
+            # A failed GitHub upload can leave an empty placeholder that reserves the name.
+            run(["gh", "api", "--method", "DELETE", f"repos/{repository}/releases/assets/{existing[0]['id']}"])
+        elif existing:
             verify_uploaded_asset(release, name, checksum)
-        else:
-            run(["gh", "release", "upload", version, str(directory / name), "--repo", repository])
+            continue
+        run(["gh", "api", "--method", "POST", f"{upload_url}?{urlencode({'name': name})}",
+             "--header", "Content-Type: application/octet-stream", "--input", str(directory / name)])
     release = api(endpoint)
     require_draft(release, version, source_sha, prerelease)
     verify_uploaded_assets(release, checksums)
