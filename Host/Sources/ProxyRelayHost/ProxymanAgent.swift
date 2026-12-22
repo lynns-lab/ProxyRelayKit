@@ -298,7 +298,7 @@ enum ProxymanAgent {
         }
     }
 
-    @MainActor
+    @concurrent
     private static func followProxyman() async throws {
         let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let observation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial]) { _, _ in
@@ -314,7 +314,7 @@ enum ProxymanAgent {
             observation.invalidate()
             refresh.cancel()
         }
-        let listener = Listener()
+        var listener = Listener()
         var claim = try registration.claimListener()
         var publication = Publication(url: settingsURL)
         var previousFailure: String?
@@ -332,7 +332,7 @@ enum ProxymanAgent {
                 delay = 5
             } else if ContinuousClock.now < retryAt { continue }
             do {
-                let settings = try await listener.settings(in: app?.bundleURL)
+                let settings = try listener.settings(in: app?.bundleURL)
                 try publication.refresh(app?.isTerminated == false ? settings : nil)
                 previousFailure = nil
                 retryAt = .now
@@ -354,11 +354,11 @@ enum ProxymanAgent {
     }
 
     // Reuse one MCP process for the lifetime of the running Proxyman instance.
-    private actor Listener {
+    private struct Listener {
         var bridge: ProxymanBridge?
         var application: URL?
 
-        func settings(in app: URL?) throws -> RelaySettings? {
+        mutating func settings(in app: URL?) throws -> RelaySettings? {
             if application != app {
                 bridge?.close()
                 bridge = nil

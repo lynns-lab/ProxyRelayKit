@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import Observation
 import SwiftUI
 
@@ -103,17 +104,41 @@ final class DevicesModel {
     }
 }
 
+@MainActor @Observable
+final class DeviceProxyGuideModel {
+    private(set) var wifiSettings: CGImage?
+    private(set) var wifiProxy: CGImage?
+    private(set) var manualProxy: CGImage?
+
+    func load() async {
+        (wifiSettings, wifiProxy, manualProxy) = await Self.screenshots()
+    }
+
+    @concurrent
+    private static func screenshots() async -> (CGImage?, CGImage?, CGImage?) {
+        func image(_ name: String) -> CGImage? {
+            guard let url = Bundle.module.url(forResource: name, withExtension: "png"),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }
+        return (image("wifi-settings"), image("wifi-proxy"), image("manual-proxy"))
+    }
+}
+
 private struct DeviceProxyGuide: View {
+    @State private var model = DeviceProxyGuideModel()
+
     var body: some View {
         Section {
             HStack(alignment: .top, spacing: 12) {
-                Step(title: String(localized: "1. Settings → Wi-Fi"), image: "wifi-settings",
+                Step(title: String(localized: "1. Settings → Wi-Fi"), image: model.wifiSettings,
                      instruction: String(localized: "Tap ⓘ next to your Wi-Fi network."))
-                Step(title: String(localized: "2. Configure Proxy"), image: "wifi-proxy",
+                Step(title: String(localized: "2. Configure Proxy"), image: model.wifiProxy,
                      instruction: String(localized: "Scroll down and tap Configure Proxy."))
-                Step(title: String(localized: "3. Manual"), image: "manual-proxy",
+                Step(title: String(localized: "3. Manual"), image: model.manualProxy,
                      instruction: String(localized: "Note the old settings, enter the server and port, then tap Save."))
             }
+            .task { await model.load() }
         } header: {
             Text("Set Up the Wi-Fi Proxy")
         } footer: {
@@ -123,15 +148,15 @@ private struct DeviceProxyGuide: View {
 
     private struct Step: View {
         let title: String
-        let image: String
+        let image: CGImage?
         let instruction: String
         @State private var enlarged = false
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
-                if let screenshot = Bundle.module.image(forResource: image) {
-                    let preview = Image(nsImage: screenshot).resizable().scaledToFit()
+                if let image {
+                    let preview = Image(image, scale: 1, label: Text(instruction)).resizable().scaledToFit()
                     Button {
                         enlarged = true
                     } label: {
@@ -142,7 +167,6 @@ private struct DeviceProxyGuide: View {
                     .help("Click to enlarge")
                     .popover(isPresented: $enlarged) {
                         preview.frame(maxWidth: 350, maxHeight: 540)
-                            .accessibilityLabel(instruction)
                     }
                 }
                 Text(instruction).font(.callout).foregroundStyle(.secondary)

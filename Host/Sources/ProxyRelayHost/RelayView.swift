@@ -62,9 +62,9 @@ final class RelayModel {
 
     func perform(
         _ action: RelayController.Action, enableMCP: Bool = false,
-        registration: ProxymanAgent.Registration = ProxymanAgent.registration,
-        manage: @MainActor (RelayController.Action, Bool) async throws -> MacProxyStatus = {
-            try await RelayController.manage($0, enableMCP: $1)
+        manage: (RelayController.Action, Bool) async throws -> MacProxyStatus = RelayController.manage,
+        isLoaded: @Sendable () async throws -> Bool = { @concurrent in
+            try ProxymanAgent.registration.isLoaded()
         }
     ) async {
         guard canChange, action == .status ? operation == nil : !manual.inUse else { return }
@@ -95,7 +95,7 @@ final class RelayModel {
         var loaded = false
         if !local.registered {
             // A loaded job can still own the port after its plist is removed.
-            do { loaded = try await Self.isLoaded(registration) }
+            do { loaded = try await isLoaded() }
             catch { checkError = [checkError, error.localizedDescription].compactMap { $0 }.joined(separator: "\n") }
         }
         guard requestID == id else { return }
@@ -110,20 +110,9 @@ final class RelayModel {
         reply?()
     }
 
-    @concurrent private static func isLoaded(_ registration: ProxymanAgent.Registration) async throws -> Bool {
-        try registration.isLoaded()
-    }
-
     func openSettings() async {
-        do {
-            guard let app = ProxymanAgent.runningApp else {
-                throw RelayError(localized: "Open Proxyman and try again.")
-            }
-            let result = try await ProxymanAgent.runCLI(
-                in: app, arguments: ["external-proxy", "open"], timeout: .seconds(10)
-            )
-            try result.requireSuccess(String(localized: "Could not open External Proxy settings."))
-        } catch { changeError = error.localizedDescription }
+        do { try await RelayController.openExternalProxySettings() }
+        catch { changeError = error.localizedDescription }
     }
 }
 
@@ -149,8 +138,12 @@ final class ManualRelayModel {
 
     isolated deinit { task?.cancel() }
 
-    func start(on port: NWEndpoint.Port = IPv4Proxy.port,
-               registration: ProxymanAgent.Registration = ProxymanAgent.registration) {
+    func start(
+        on port: NWEndpoint.Port = IPv4Proxy.port,
+        acquireLock: @escaping @Sendable () async throws -> FileHandle = { @concurrent in
+            try await ProxymanAgent.registration.acquireLock()
+        }
+    ) {
         guard !inUse, !isBusy else { return }
         connectionCount = 0
         connectionError = nil
@@ -160,7 +153,7 @@ final class ManualRelayModel {
                 // Serialize the bind with the CLI's port check. Once bound, the
                 // socket itself prevents automatic setup from claiming the port.
                 if port == IPv4Proxy.port {
-                    self?.startupLock = try await registration.acquireLock()
+                    self?.startupLock = try await acquireLock()
                     try Task.checkCancellation()
                 }
                 try await IPv4Proxy.run(on: port) { [weak self] event in
