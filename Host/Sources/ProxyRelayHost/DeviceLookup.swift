@@ -9,6 +9,7 @@ struct DeviceLookup: Encodable, Sendable {
         var messages: [String] { [host, wired].compactMap { $0 } }
     }
 
+    @concurrent
     static func read(
         host: @Sendable () async throws -> ProxymanAgent.ProxyHost? = ProxymanAgent.currentHost,
         wired: @Sendable () async throws -> [USBDevice] = USBDevice.connected

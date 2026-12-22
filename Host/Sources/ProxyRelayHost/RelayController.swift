@@ -3,7 +3,7 @@ import AppKit
 enum RelayController {
     enum Action: String { case setup, status, teardown }
 
-    @MainActor
+    @concurrent
     private static func openProxyman(enableMCP: Bool) async throws -> (app: URL, launched: Bool) {
         let workspace = NSWorkspace.shared
         let running = ProxymanAgent.runningApp
@@ -26,6 +26,17 @@ enum RelayController {
             return (url, true)
         }
         return (url, false)
+    }
+
+    @concurrent
+    static func openExternalProxySettings() async throws {
+        guard let app = ProxymanAgent.runningApp else {
+            throw RelayError(localized: "Open Proxyman and try again.")
+        }
+        let result = try await ProxymanAgent.runCLI(
+            in: app, arguments: ["external-proxy", "open"], timeout: .seconds(10)
+        )
+        try result.requireSuccess(String(localized: "Could not open External Proxy settings."))
     }
 
     @concurrent

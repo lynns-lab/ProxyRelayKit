@@ -588,12 +588,12 @@ struct RelayControllerTests {
         let ready = try proxyStatus(host: "127.0.0.1")
         let stopped = try proxyStatus(publishedPort: nil, registered: false)
         let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: false))
-        await model.perform(.status, registration: registration) { _, _ in
-            await model.perform(action, registration: registration) { _, _ in
+        await model.perform(.status, manage: { _, _ in
+            await model.perform(action, manage: { _, _ in
                 action == .setup ? ready : stopped
-            }
+            }, isLoaded: registration.isLoaded)
             return action == .setup ? stopped : ready
-        }
+        }, isLoaded: registration.isLoaded)
         #expect(model.automatic == (action == .setup))
         #expect(model.status?.ready == (action == .setup))
         #expect(model.operation == nil)
@@ -605,7 +605,7 @@ struct RelayControllerTests {
         let status = try proxyStatus(host: "127.0.0.1", registered: false)
         for loaded in [true, false] {
             let registration = ProxymanAgent.Registration(runner: FailedRegistrationCommands(updating: loaded))
-            await model.perform(.status, registration: registration) { _, _ in status }
+            await model.perform(.status, manage: { _, _ in status }, isLoaded: registration.isLoaded)
             #expect(model.automatic == loaded)
             #expect(model.snapshot?.registered == false)
         }
@@ -619,7 +619,7 @@ struct RelayControllerTests {
         let lock = try await registration.acquireLock()
         defer { withExtendedLifetime(lock) {} }
         let manual = ManualRelayModel()
-        manual.start(registration: registration)
+        manual.start(acquireLock: registration.acquireLock)
         await manual.stop(targetsRelay: {
             Issue.record("An unsuccessful bind cannot own the existing External Proxy route")
             return true
@@ -770,6 +770,15 @@ struct RelayControllerTests {
                 }
             }
         }
+    }
+
+    @Test @MainActor
+    func deviceProxyGuideLoadsAllScreenshots() async {
+        let guide = DeviceProxyGuideModel()
+        await guide.load()
+        #expect(guide.wifiSettings != nil)
+        #expect(guide.wifiProxy != nil)
+        #expect(guide.manualProxy != nil)
     }
 
     @Test @MainActor
