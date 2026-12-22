@@ -56,8 +56,8 @@ manager.
    `ProxyRelay_1.2.3.dmg`, `release-info.json` and `SHA256SUMS`. To verify
    the downloads, run `shasum -a 256 -c SHA256SUMS` in their directory.
 
-The command creates or reuses a draft for the approved commit. The workflow
-checks that its checkout matches the draft, then creates or verifies the tag
+The command creates or reuses a draft and passes its ID and the approved
+commit to the workflow. The workflow checks both, then creates or verifies the tag
 before the build and tests. The tag remains available if a later job fails.
 
 If dispatch fails, check Actions for an existing run before retrying. If an

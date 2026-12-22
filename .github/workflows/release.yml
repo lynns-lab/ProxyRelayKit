@@ -17,6 +17,12 @@ on:
         required: true
         default: false
         type: boolean
+      draft_id:
+        description: Approved draft ID (set by prepare_release.py)
+        type: string
+      source_sha:
+        description: Approved main commit (set by prepare_release.py)
+        type: string
 
 permissions:
   contents: read
@@ -65,10 +71,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_PRERELEASE: ${{ inputs.prerelease }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
         run: |
           python3 scripts/prepare_release.py prepare \
             --version "$RELEASE_VERSION" \
-            --source-sha "$GITHUB_SHA" \
+            --draft-id "$DRAFT_ID" \
+            --source-sha "$SOURCE_SHA" \
             --prerelease "$RELEASE_PRERELEASE"
 
   checks:

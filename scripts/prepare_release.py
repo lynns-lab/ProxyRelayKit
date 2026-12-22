@@ -121,12 +121,14 @@ def require_tag(repository: str, version: str, source_sha: str) -> None:
         raise ReleaseError(f"Tag {version} is missing or differs from the approved commit.")
 
 
-def ensure_tag(repository: str, version: str, source_sha: str) -> None:
+def matching_tag_exists(repository: str, version: str, source_sha: str) -> bool:
     existing = tag_commit(repository, version)
-    if existing is not None:
-        if existing != source_sha:
-            raise ReleaseError(f"Tag {version} differs from the approved commit.")
-        return
+    if existing is not None and existing != source_sha:
+        raise ReleaseError(f"Tag {version} differs from the approved commit.")
+    return existing is not None
+
+
+def create_tag(repository: str, version: str, source_sha: str) -> None:
     try:
         run(["gh", "api", "--method", "POST", f"repos/{repository}/git/refs", "--input", "-"],
             input=json.dumps({"ref": f"refs/tags/{version}", "sha": source_sha}))
@@ -144,32 +146,33 @@ def patch_release(repository: str, release_id: int, fields: dict) -> dict:
     ], input=json.dumps(fields)))
 
 
-def require_draft(release: dict, version: str, source_sha: str, prerelease: bool | None = None) -> None:
+def require_draft(release: dict, version: str, source_sha: str, prerelease: bool, *, allow_main: bool = False) -> None:
     if release["draft"] is not True or release["tag_name"] != version:
         raise ReleaseError("The selected release is no longer the requested draft.")
-    if release["target_commitish"] != source_sha:
+    if release["target_commitish"] != source_sha and not (allow_main and release["target_commitish"] == "main"):
         raise ReleaseError("The draft target differs from the tested commit.")
-    if prerelease is not None and release["prerelease"] is not prerelease:
+    if release["prerelease"] is not prerelease:
         raise ReleaseError("The draft's prerelease setting changed after publication was requested.")
     if not (release.get("body") or "").strip():
         raise ReleaseError("Register the approved release notes before starting publication.")
 
 
-def prepare_draft(version: str, source_sha: str, prerelease: bool) -> dict:
+def prepare_draft(version: str, source_sha: str, prerelease: bool, draft_id: str = "") -> dict:
     repository = validate_request(version, source_sha)
     releases = matching_releases(repository, version)
     if len(releases) != 1:
         raise ReleaseError("Create one draft with the version and approved notes before starting this workflow.")
     release = releases[0]
-    # A UI-created draft can name main; resolve it once to this workflow's commit.
-    target = release["target_commitish"]
-    if target not in ("main", source_sha):
-        raise ReleaseError("The draft must target main or this workflow's exact commit.")
-    require_draft({**release, "target_commitish": source_sha}, version, source_sha, prerelease)
-    ensure_tag(repository, version, source_sha)
-    if target != source_sha:
+    if draft_id and str(release["id"]) != draft_id:
+        raise ReleaseError("The draft ID differs from the approved draft.")
+    require_draft(release, version, source_sha, prerelease, allow_main=not draft_id)
+    tagged = matching_tag_exists(repository, version, source_sha)
+    # Pin UI-created drafts first. GitHub may ignore target_commitish once a tag exists.
+    if release["target_commitish"] == "main":
         release = patch_release(repository, release["id"], {"target_commitish": source_sha})
         require_draft(release, version, source_sha, prerelease)
+    if not tagged:
+        create_tag(repository, version, source_sha)
     return release
 
 
@@ -255,30 +258,30 @@ def start_release(repository: str, version: str, source_sha: str, notes_file: Pa
     if not re.fullmatch(r"[0-9a-f]{40}", source_sha) or main_sha != source_sha:
         raise ReleaseError("The approved source SHA must be the current main commit.")
     releases = matching_releases(repository, version)
+    if len(releases) > 1:
+        raise ReleaseError("Expected one matching draft release.")
+    matching_tag_exists(repository, version, source_sha)
     if releases:
-        if len(releases) != 1:
-            raise ReleaseError("Expected one matching draft release.")
         draft = releases[0]
-        require_draft(draft, version, source_sha, prerelease)
-        if (draft.get("body") or "").strip() != notes:
-            raise ReleaseError("The existing draft does not match the approved notes.")
-        if draft["assets"]:
-            raise ReleaseError("The draft already has uploaded assets. Rerun the failed publication job to reuse its signed artifacts.")
-        url = draft["html_url"]
-    existing = tag_commit(repository, version)
-    if existing is not None and existing != source_sha:
-        raise ReleaseError(f"Tag {version} differs from the approved commit.")
-    if not releases:
-        url = run([
-            "gh", "release", "create", version, "--repo", repository, "--draft",
-            "--target", source_sha, "--title", version, "--notes-file", str(notes_file),
-            f"--prerelease={'true' if prerelease else 'false'}",
-        ]).strip()
+    else:
+        draft = json.loads(run([
+            "gh", "api", "--method", "POST", f"repos/{repository}/releases", "--input", "-",
+        ], input=json.dumps({
+            "draft": True, "tag_name": version, "target_commitish": source_sha,
+            "name": version, "body": notes, "prerelease": prerelease,
+        })))
+    require_draft(draft, version, source_sha, prerelease)
+    if (draft.get("body") or "").strip() != notes:
+        raise ReleaseError("The draft does not match the approved notes.")
+    if draft["assets"]:
+        raise ReleaseError("The draft already has uploaded assets. Rerun the failed publication job to reuse its signed artifacts.")
+    url = draft["html_url"]
     # Only the dispatched workflow knows which commit GitHub resolved for main.
     # prepare_draft creates the tag after matching its checkout to the draft.
     try:
         run(["gh", "workflow", "run", "release.yml", "--repo", repository,
              "--ref", "main", "-f", f"version={version}",
+             "-f", f"draft_id={draft['id']}", "-f", f"source_sha={source_sha}",
              "-f", f"prerelease={str(prerelease).lower()}"])
     except ReleaseError as error:
         raise ReleaseError(f"Draft saved at {url}, but workflow dispatch was not confirmed. "
@@ -301,7 +304,9 @@ def main() -> int:
         command.add_argument("--version", required=True)
         command.add_argument("--source-sha", required=True)
         command.add_argument("--prerelease", choices=("true", "false"), required=True)
-        if name == "publish":
+        if name == "prepare":
+            command.add_argument("--draft-id", default="")
+        else:
             command.add_argument("--directory", type=Path, required=True)
             command.add_argument("--dmg-sha256", required=True)
             command.add_argument("--release-id", type=int, required=True)
@@ -310,7 +315,7 @@ def main() -> int:
         if args.command == "start":
             print(start_release(args.repo, args.version, args.source_sha, args.notes_file, args.prerelease))
         elif args.command == "prepare":
-            release = prepare_draft(args.version, args.source_sha, args.prerelease == "true")
+            release = prepare_draft(args.version, args.source_sha, args.prerelease == "true", args.draft_id)
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 output.write(f"release-id={release['id']}\nprerelease={str(release['prerelease']).lower()}\n")
             print(f"Publishing draft {release['id']}: {args.version} at {args.source_sha}")

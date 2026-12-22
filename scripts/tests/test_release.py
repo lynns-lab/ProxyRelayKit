@@ -306,21 +306,41 @@ class ReleaseTagTests(unittest.TestCase):
                         responses = [{"object": {"sha": self.sha}}, [[draft]] if existing else [[]]]
                         responses += [[self.tag]] if existing else [[]]
                         with mock.patch.object(release, "api", side_effect=responses), \
-                                mock.patch.object(release, "run", return_value=draft["html_url"]) as run:
+                                mock.patch.object(release, "run", return_value=json.dumps(draft)) as run:
                             release.start_release(self.repository, self.version, self.sha, notes, prerelease)
                         calls = [call.args[0] for call in run.call_args_list]
                         self.assertEqual(calls[-1][:4], ["gh", "workflow", "run", "release.yml"])
+                        self.assertIn("draft_id=42", calls[-1])
+                        self.assertIn(f"source_sha={self.sha}", calls[-1])
                         self.assertEqual(calls[-1][-2:], ["-f", f"prerelease={str(prerelease).lower()}"])
                         if existing:
                             self.assertEqual(len(calls), 1)
                         else:
-                            self.assertEqual(calls[0][:4], ["gh", "release", "create", self.version])
-                            self.assertIn(f"--prerelease={str(prerelease).lower()}", calls[0])
+                            self.assertEqual(calls[0][:5], ["gh", "api", "--method", "POST", f"repos/{self.repository}/releases"])
+                            payload = json.loads(run.call_args_list[0].kwargs["input"])
+                            self.assertEqual(payload, {"draft": True, "tag_name": self.version, "name": self.version,
+                                                       "body": self.draft["body"], "target_commitish": self.sha,
+                                                       "prerelease": prerelease})
                             self.assertEqual(len(calls), 2)
+
+    def test_replaced_draft_cannot_create_a_tag(self):
+        replacement = {**self.draft, "id": 43}
+        with mock.patch.object(release, "api", side_effect=[[[replacement]]]), mock.patch.object(release, "run") as run:
+            with self.assertRaisesRegex(release.ReleaseError, "draft ID"):
+                release.prepare_draft(self.version, self.sha, False, draft_id="42")
+            run.assert_not_called()
+
+    def test_failed_draft_pin_leaves_tag_absent(self):
+        draft = {**self.draft, "target_commitish": "main"}
+        with mock.patch.object(release, "api", side_effect=[[[draft]], [], [self.tag]]), \
+                mock.patch.object(release, "patch_release", return_value=draft), mock.patch.object(release, "run") as run:
+            with self.assertRaisesRegex(release.ReleaseError, "draft target"):
+                release.prepare_draft(self.version, self.sha, False)
+            run.assert_not_called()
 
     def test_main_advanced_before_dispatch_does_not_create_a_tag(self):
         with mock.patch.object(release, "api", return_value=[[self.draft]]), mock.patch.object(release, "run") as run:
-            with self.assertRaisesRegex(release.ReleaseError, "exact commit"):
+            with self.assertRaisesRegex(release.ReleaseError, "draft target"):
                 release.prepare_draft(self.version, "b" * 40, False)
             run.assert_not_called()
 
@@ -328,7 +348,8 @@ class ReleaseTagTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             notes = Path(directory) / "notes.md"
             notes.write_text(self.draft["body"])
-            with mock.patch.object(release, "api", side_effect=[{"object": {"sha": self.sha}}, [[{**self.draft, "assets": [{"name": "previous.dmg"}]}]]]), mock.patch.object(release, "run") as run:
+            responses = [{"object": {"sha": self.sha}}, [[{**self.draft, "assets": [{"name": "previous.dmg"}]}]], [self.tag]]
+            with mock.patch.object(release, "api", side_effect=responses), mock.patch.object(release, "run") as run:
                 with self.assertRaisesRegex(release.ReleaseError, "Rerun the failed publication job"):
                     release.start_release(self.repository, self.version, self.sha, notes, False)
                 run.assert_not_called()
