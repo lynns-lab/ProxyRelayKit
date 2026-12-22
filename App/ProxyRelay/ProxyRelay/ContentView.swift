@@ -42,7 +42,6 @@ struct ContentView: View {
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 145, ideal: 170, max: 210)
-            .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
                 switch selection {

@@ -157,7 +157,8 @@ struct RelayControllerTests {
     private func proxyStatus(host: String = "", publishedPort: UInt16? = 9090,
                              systemProxy: Bool = false, override: Bool = false,
                              registered: Bool = true, paused: Bool = false, listening: Bool = true,
-                             overrideAtLaunch: Bool? = nil, certificateChanged: Bool = false) throws -> MacProxyStatus {
+                             overrideAtLaunch: Bool? = nil, certificateChanged: Bool = false,
+                             external: [String: Any]? = nil) throws -> MacProxyStatus {
         let relay = RelaySnapshot(registered: registered, proxymanRunning: true, port: publishedPort, systemProxy: systemProxy,
                                   certificateChanged: certificateChanged)
         return try MacProxyStatus(relay: relay) { name, _ in
@@ -167,7 +168,7 @@ struct RelayControllerTests {
             case "get_settings":
                 return ["settings": [["key": "proxy.override_system_proxy_at_launch", "value": overrideAtLaunch ?? override]]]
             case "get_external_proxy":
-                return externalProxy(host: host, paused: paused)
+                return external ?? externalProxy(host: host, paused: paused)
             default:
                 throw RelayError(message: name)
             }
@@ -181,6 +182,46 @@ struct RelayControllerTests {
             "http": disabled, "https": disabled, "pac": disabled,
             "socks": ["isEnabled": !host.isEmpty, "isRequireAuth": false, "host": host, "port": 19080]
         ]
+    }
+
+    @Test
+    func unconfiguredProxyProfilesAllowStatusAndManualRouting() throws {
+        var external = externalProxy(host: "")
+        for key in ["http", "https", "pac", "socks"] { external[key] = NSNull() }
+        let status = try proxyStatus(publishedPort: nil, systemProxy: true, override: true,
+                                     registered: false, external: external)
+        #expect(status.proxymanPort == 9090)
+        #expect(status.externalProxy == .inactive)
+        #expect(!status.ready)
+        try status.checkSetup()
+        #expect(try !MacProxyStatus.Route.targetsManualRelay(external))
+
+        try RelayController.configureManualRoute(enabled: true) { name, arguments in
+            if name == "get_external_proxy" { return external }
+            #expect(name == "set_external_proxy")
+            let host = try #require(arguments["host"] as? String)
+            external["socks"] = externalProxy(host: host)["socks"]
+            external["is_enabled"] = true
+            return [:]
+        }
+        #expect(try proxyStatus(external: external).ready)
+        #expect(try MacProxyStatus.Route.targetsManualRelay(external))
+    }
+
+    @Test
+    func unconfiguredSOCKSDoesNotHideOtherSettings() throws {
+        var external = externalProxy(host: "")
+        external["socks"] = NSNull()
+        external["http"] = ["isEnabled": true]
+        #expect(try proxyStatus(external: external).externalProxy == .conflict)
+        external["http"] = NSNull()
+        external["bypass_host"] = "example.org"
+        #expect(try proxyStatus(external: external).externalProxy == .conflict)
+        external["bypass_host"] = ""
+        external["socks"] = [:] as [String: Any]
+        #expect(throws: RelayError.self) { try proxyStatus(external: external) }
+        external["socks"] = nil
+        #expect(throws: RelayError.self) { try proxyStatus(external: external) }
     }
 
     @Test
@@ -558,6 +599,28 @@ struct RelayControllerTests {
         #expect(failure.output == "unavailable\n")
     }
 
+    @Test @MainActor
+    func refreshingAfterMCPRecoversClearsTheFailedStatusRead() async throws {
+        let model = RelayModel()
+        await model.perform(.setup, enableMCP: true, manage: { _, enableMCP in
+            #expect(enableMCP)
+            let failure = RelayController.StatusReadError(cause: RelayError(message: "get_proxy_status"))
+            throw RelayController.failureAfterEnablingMCP(failure)
+        }, isLoaded: { false })
+        #expect(model.statusError?.contains("get_proxy_status") == true)
+        await model.perform(.status, manage: { _, _ in
+            throw RelayError(message: "get_external_proxy")
+        }, isLoaded: { false })
+        #expect(model.statusError == "get_external_proxy")
+        #expect(model.changeError == nil)
+        await model.perform(.status, manage: { _, _ in
+            try proxyStatus(publishedPort: nil, registered: false)
+        }, isLoaded: { false })
+        #expect(model.status?.proxymanPort == 9090)
+        #expect(model.statusError == nil)
+        #expect(model.changeError == nil)
+    }
+
     @Test(arguments: [RelayController.Action.setup, .teardown]) @MainActor
     func quitWaitsForChangesAndRefreshingPreservesFailures(action: RelayController.Action) async throws {
         let model = RelayModel()
@@ -643,6 +706,42 @@ struct RelayControllerTests {
         #expect(manual.needsCleanup)
         await manual.stop(manuallyRestored: true)
         #expect(!manual.inUse)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func refreshingManualRelayClearsOnlyInitialReadFailures() async throws {
+        let model = RelayModel()
+        let manual = model.manual
+        manual.start(on: .any)
+        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(manual.isListening)
+        let current = try proxyStatus(publishedPort: nil, registered: false)
+        await model.perform(.status, manage: { _, _ in
+            // This result predates the failure and must not clear it.
+            await manual.enableExternalProxy { enabled in
+                try RelayController.configureManualRoute(enabled: enabled) { name, _ in
+                    throw RelayError(message: name)
+                }
+            }
+            return current
+        }, isLoaded: { false })
+        #expect(manual.error == "get_external_proxy")
+        await model.perform(.status, manage: { _, _ in current }, isLoaded: { false })
+        #expect(manual.error == nil)
+
+        await manual.enableExternalProxy { enabled in
+            var wrote = false
+            try RelayController.configureManualRoute(enabled: enabled) { name, _ in
+                if name == "set_external_proxy" { wrote = true; return [:] }
+                if wrote { throw RelayError(message: name) }
+                return externalProxy(host: "")
+            }
+        }
+        await model.perform(.status, manage: { _, _ in current }, isLoaded: { false })
+        #expect(manual.error != nil)
+        #expect(manual.needsCleanup)
+        #expect(manual.isListening)
+        await manual.stop(manuallyRestored: true)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [false, true]) @MainActor

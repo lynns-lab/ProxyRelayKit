@@ -72,6 +72,7 @@ final class RelayModel {
         let id = UUID()
         requestID = id
         operation = action
+        let manualReadError = manual.readError
         if action != .status { changeError = nil }
         var current: MacProxyStatus?
         let local: RelaySnapshot
@@ -85,7 +86,7 @@ final class RelayModel {
                                   port: result.publishedProxymanPort, systemProxy: result.systemProxy,
                                   certificateChanged: result.certificateChanged)
         } catch {
-            if action == .status {
+            if action == .status || error is RelayController.StatusReadError {
                 checkError = error.localizedDescription
             } else {
                 changeError = error.localizedDescription
@@ -100,6 +101,9 @@ final class RelayModel {
         }
         guard requestID == id else { return }
         status = current
+        if current?.externalProxy != nil, let manualReadError {
+            manual.clearReadError(manualReadError)
+        }
         snapshot = local
         loadedWithoutPlist = loaded
         statusError = checkError
@@ -130,7 +134,9 @@ final class ManualRelayModel {
     var needsCleanup: Bool { route == .enabling || route == .connected || route == .disabling }
     var inspectionFailed: Bool { route == .unverified }
     var canApply: Bool { isListening && (route == .unmanaged || route == .connected) && !isBusy }
-    private(set) var error: String?
+    private var failure: Error?
+    var error: String? { failure?.localizedDescription }
+    fileprivate var readError: RelayController.StatusReadError? { failure as? RelayController.StatusReadError }
     private(set) var connectionError: String?
 
     var isActive: Bool { task != nil }
@@ -147,7 +153,7 @@ final class ManualRelayModel {
         guard !inUse, !isBusy else { return }
         connectionCount = 0
         connectionError = nil
-        error = nil
+        failure = nil
         task = Task { [weak self] in
             do {
                 // Serialize the bind with the CLI's port check. Once bound, the
@@ -194,11 +200,16 @@ final class ManualRelayModel {
         do {
             try await setRoute(true)
             route = .connected
-            error = nil
+            failure = nil
         } catch {
             if error is RelayController.UnconfirmedRoute { route = .enabling }
-            self.error = error.localizedDescription
+            failure = error
         }
+    }
+
+    fileprivate func clearReadError(_ previous: RelayController.StatusReadError) {
+        // A manual operation can fail while an earlier status check is in flight.
+        if readError === previous { failure = nil }
     }
 
     // The user can also point Proxyman at the listener from its own settings.
@@ -217,14 +228,14 @@ final class ManualRelayModel {
             guard isListening else { return }
             if connected {
                 route = .connected
-                error = String(localized: "Proxyman is using this relay. Disconnect it before stopping.")
+                failure = RelayError(localized: "Proxyman is using this relay. Disconnect it before stopping.")
             } else {
                 route = .unmanaged
-                error = nil
+                failure = nil
             }
         } catch {
             route = .unverified
-            self.error = String(localized: "Check External Proxy before stopping. \(error.localizedDescription)")
+            failure = RelayError(localized: "Check External Proxy before stopping. \(error.localizedDescription)")
         }
     }
 
@@ -246,7 +257,7 @@ final class ManualRelayModel {
                 // until we see it or the user confirms a manual disconnection.
                 if route == .enabling {
                     guard try await targetsRelay() else {
-                        error = String(localized: "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually.")
+                        failure = RelayError(localized: "The change is still unconfirmed. Retry when Proxyman connects or confirm that you disconnected it manually.")
                         return
                     }
                     route = .connected
@@ -254,12 +265,13 @@ final class ManualRelayModel {
                 try await setRoute(false)
             } catch {
                 if error is RelayController.UnconfirmedRoute { route = .disabling }
-                self.error = error.localizedDescription
+                // The listener still needs cleanup even if a later read succeeds.
+                failure = RelayError(message: error.localizedDescription)
                 return
             }
         }
         route = .unmanaged
-        error = nil
+        failure = nil
         connectionError = nil
         task?.cancel()
         await task?.value
