@@ -43,17 +43,56 @@ jobs:
       - name: Run package tests without Proxyman
         run: xcodebuild test -workspace . -scheme ProxyRelayKit -destination 'platform=macOS'
 
-      - name: Test the SDK in iOS Simulator
+      - name: Build the SDK tests for iOS Simulator
         run: |
-          device=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(device["udid"] for runtime in sorted(devices, reverse=True)
-                     if ".iOS-" in runtime and int(runtime.split(".iOS-")[1].split("-")[0]) >= 17
-                     for device in devices[runtime] if "iPhone" in device["deviceTypeIdentifier"]))
-          ')
-          xcodebuild test -workspace . -scheme ProxyRelayKit -destination "platform=iOS Simulator,id=$device" \
-            -only-testing:ProxyRelayKitTests
+          xcodebuild build-for-testing -workspace . -scheme ProxyRelayKit \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/SimulatorTests"
+
+      - name: Test the SDK on iOS 17, 18, 26 and 27 in order
+        shell: python3 -u {0}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          def simctl(*args):
+              return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
+
+          runtimes = json.loads(simctl("list", "runtimes", "--json"))["runtimes"]
+          available = {tuple(map(int, r["version"].split("."))): r for r in runtimes
+                       if r["platform"] == "iOS" and r["isAvailable"]}
+
+          def test(major):
+              version = max((v for v in available if v[0] == major), default=None)
+              if version is None:
+                  raise RuntimeError(f"No iOS {major} runtime available")
+              runtime = available[version]
+              iphone = next((d for d in runtime["supportedDeviceTypes"] if d["productFamily"] == "iPhone"), None)
+              if iphone is None:
+                  raise RuntimeError(f"No iPhone available for iOS {runtime['version']}")
+              name = f"iOS {runtime['version']} ({runtime['buildversion']})"
+              print(f"Testing {name} on {iphone['name']}")
+              device = simctl("create", name, iphone["identifier"], runtime["bundlePath"])
+              try:
+                  subprocess.run([
+                      "xcodebuild", "test-without-building", "-workspace", ".", "-scheme", "ProxyRelayKit",
+                      "-destination", f"platform=iOS Simulator,id={device}",
+                      "-derivedDataPath", os.path.join(os.environ["RUNNER_TEMP"], "SimulatorTests"),
+                      "-parallel-testing-enabled", "NO", "-only-testing:ProxyRelayKitTests",
+                  ], check=True)
+              finally:
+                  simctl("delete", device)
+
+          failed = []
+          for major in (17, 18, 26, 27):
+              try:
+                  test(major)
+              except (RuntimeError, subprocess.CalledProcessError) as error:
+                  print(f"::error::iOS {major} tests failed. {error}")
+                  failed.append(str(major))
+          if failed:
+              raise SystemExit("Failed iOS versions: " + ", ".join(failed))
 
       - name: Build DocC documentation
         run: |
