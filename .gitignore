@@ -4,3 +4,6 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 .swiftpm/xcode/
+__pycache__/
+/dist/
+/release/
