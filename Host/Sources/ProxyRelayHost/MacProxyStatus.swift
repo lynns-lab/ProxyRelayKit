@@ -51,20 +51,28 @@ struct MacProxyStatus: Encodable {
         static func read(_ external: [String: Any]) throws -> (route: Route, targetsRelay: Bool, conflictingSOCKSHost: String?) {
             guard let enabled = external["is_enabled"] as? Bool,
                   let include = external["include_host"] as? String,
-                  let bypass = external["bypass_host"] as? String,
-                  let socks = external["socks"] as? [String: Any],
+                  let bypass = external["bypass_host"] as? String else {
+                throw RelayError(localized: "Could not read the External Proxy settings from Proxyman.")
+            }
+            // Proxyman returns JSON null for profiles that have never been configured.
+            let other = ["http", "https", "pac"].contains { key in
+                if external[key] is NSNull { return false }
+                return (external[key] as? [String: Any])?["isEnabled"] as? Bool != false
+            }
+            let conflict = other || !include.isEmpty || !bypass.isEmpty
+            if external["socks"] is NSNull {
+                return (conflict ? .conflict : .inactive, false, nil)
+            }
+            guard let socks = external["socks"] as? [String: Any],
                   let active = socks["isEnabled"] as? Bool,
                   let auth = socks["isRequireAuth"] as? Bool,
                   let host = socks["host"] as? String, let port = socks["port"] as? Int else {
                 throw RelayError(localized: "Could not read the External Proxy settings from Proxyman.")
             }
-            // Even an inactive profile may hold settings we cannot recover from a redacted response.
-            let other = ["http", "https", "pac"].contains { key in
-                (external[key] as? [String: Any])?["isEnabled"] as? Bool != false
-            }
             let relayPort = port == Int(IPv4Proxy.port.rawValue)
             let ours = host == "127.0.0.1" && relayPort
-            if other || auth || !include.isEmpty || !bypass.isEmpty || (!host.isEmpty && !ours) {
+            // Even an inactive profile may hold settings we cannot recover from a redacted response.
+            if conflict || auth || (!host.isEmpty && !ours) {
                 return (.conflict, enabled && active && ours, enabled && active && relayPort ? host : nil)
             }
             if active && ours { return (enabled ? .proxyRelay : .paused, enabled, nil) }

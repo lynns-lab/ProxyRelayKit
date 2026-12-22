@@ -3,6 +3,19 @@ import AppKit
 enum RelayController {
     enum Action: String { case setup, status, teardown }
 
+    // A later status check can replace an initial read failure, but cannot
+    // confirm the result of a write, a rollback, or a failed cleanup.
+    final class StatusReadError: LocalizedError {
+        let cause: Error
+        init(cause: Error) { self.cause = cause }
+        var errorDescription: String? { cause.localizedDescription }
+    }
+
+    private static func readBeforeChange<T>(_ read: () throws -> T) throws -> T {
+        do { return try read() }
+        catch { throw StatusReadError(cause: error) }
+    }
+
     @concurrent
     private static func openProxyman(enableMCP: Bool) async throws -> (app: URL, launched: Bool) {
         let workspace = NSWorkspace.shared
@@ -75,10 +88,16 @@ enum RelayController {
                         throw RelayError(message: "\(failure.localizedDescription) \(error.localizedDescription)")
                     }
                 }
-                if enableMCP { throw RelayError(localized: "\(failure.localizedDescription) The MCP server is still enabled.") }
+                if enableMCP { throw failureAfterEnablingMCP(failure) }
                 throw failure
             }
         }
+    }
+
+    static func failureAfterEnablingMCP(_ failure: Error) -> Error {
+        let message = RelayError(localized: "\(failure.localizedDescription) The MCP server is still enabled.")
+        if failure is StatusReadError { return StatusReadError(cause: message) }
+        return message
     }
 
     private static func disableLaunchProxy(in app: URL) async throws {
@@ -88,7 +107,7 @@ enum RelayController {
     }
 
     private static func configure(_ action: Action, app: URL, starting: Bool, launched: Bool = false) async throws -> MacProxyStatus {
-        let bridge = try ProxymanBridge(app: app)
+        let bridge = try readBeforeChange { try ProxymanBridge(app: app) }
         defer { bridge.close() }
         let deadline = ContinuousClock.now + .seconds(15)
         func read() async throws -> MacProxyStatus {
@@ -99,7 +118,7 @@ enum RelayController {
         while true {
             do { current = try await read(); break }
             catch {
-                guard starting && ContinuousClock.now < deadline else { throw error }
+                guard starting && ContinuousClock.now < deadline else { throw StatusReadError(cause: error) }
                 if launched { try await disableLaunchProxy(in: app) }
                 try await Task.sleep(for: .milliseconds(300))
             }
@@ -133,7 +152,7 @@ enum RelayController {
             throw RelayError(localized: "Open Proxyman and try again.")
         }
         try await ProxymanAgent.registration.withLock {
-            let bridge = try ProxymanBridge(app: app)
+            let bridge = try readBeforeChange { try ProxymanBridge(app: app) }
             defer { bridge.close() }
             try configureManualRoute(enabled: enabled, call: bridge.call)
         }
@@ -148,7 +167,7 @@ enum RelayController {
             let settings = try Route.read(external)
             return settings.route
         }
-        let current = try read()
+        let current = try readBeforeChange { try read() }
         guard current != .conflict else {
             throw RelayError(localized: "Another External Proxy configuration is in use. Review it in Proxyman.")
         }
