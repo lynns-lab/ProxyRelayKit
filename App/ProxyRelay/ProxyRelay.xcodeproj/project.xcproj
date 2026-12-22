@@ -16,6 +16,7 @@
   ],
   "files": [
     { "kind": "folder", "path": "ProxyRelay", "target-membership": [ "ProxyRelay" ] },
+    { "path": "AppIcon.icon", "type": "folder.iconcomposer.icon", "target-membership": [ "ProxyRelay/resources" ] },
     {
       "kind": "group",
       "name": "Products",
