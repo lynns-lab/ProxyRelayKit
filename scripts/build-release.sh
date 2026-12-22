@@ -67,6 +67,8 @@ xcodebuild \
   build
 app="$staging/ProxyRelay.app"
 ditto "$derived_data/Build/Products/Release/ProxyRelay.app" "$app"
+# CFBundleShortVersionString contains only the numeric part of a prerelease.
+plutil -insert ProxyRelayReleaseVersion -string "${version#v}" "$app/Contents/Info.plist"
 timestamp_option="--timestamp=none"
 if [[ "$signing_identity" != - ]]; then timestamp_option="--timestamp"; fi
 codesign --force --options runtime --sign "$signing_identity" "$timestamp_option" "$app"

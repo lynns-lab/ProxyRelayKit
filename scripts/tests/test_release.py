@@ -295,7 +295,7 @@ class ReleaseTagTests(unittest.TestCase):
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(release, "validate_request", return_value=self.repository).start()
 
-    def test_start_creates_tag_before_dispatch_and_reuses_matching_draft(self):
+    def test_start_dispatches_without_creating_a_tag_and_reuses_matching_draft(self):
         with tempfile.TemporaryDirectory() as directory:
             notes = Path(directory) / "notes.md"
             notes.write_text(self.draft["body"])
@@ -304,7 +304,7 @@ class ReleaseTagTests(unittest.TestCase):
                     with self.subTest(prerelease=prerelease, existing=existing):
                         draft = {**self.draft, "prerelease": prerelease}
                         responses = [{"object": {"sha": self.sha}}, [[draft]] if existing else [[]]]
-                        responses += [[self.tag]] if existing else [[], [], [self.tag]]
+                        responses += [[self.tag]] if existing else [[]]
                         with mock.patch.object(release, "api", side_effect=responses), \
                                 mock.patch.object(release, "run", return_value=draft["html_url"]) as run:
                             release.start_release(self.repository, self.version, self.sha, notes, prerelease)
@@ -316,8 +316,13 @@ class ReleaseTagTests(unittest.TestCase):
                         else:
                             self.assertEqual(calls[0][:4], ["gh", "release", "create", self.version])
                             self.assertIn(f"--prerelease={str(prerelease).lower()}", calls[0])
-                            self.assertEqual(json.loads(run.call_args_list[1].kwargs["input"]),
-                                             {"ref": f"refs/tags/{self.version}", "sha": self.sha})
+                            self.assertEqual(len(calls), 2)
+
+    def test_main_advanced_before_dispatch_does_not_create_a_tag(self):
+        with mock.patch.object(release, "api", return_value=[[self.draft]]), mock.patch.object(release, "run") as run:
+            with self.assertRaisesRegex(release.ReleaseError, "exact commit"):
+                release.prepare_draft(self.version, "b" * 40, False)
+            run.assert_not_called()
 
     def test_start_with_uploaded_assets_requires_original_run(self):
         with tempfile.TemporaryDirectory() as directory:

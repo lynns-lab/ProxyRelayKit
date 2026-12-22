@@ -265,34 +265,32 @@ def start_release(repository: str, version: str, source_sha: str, notes_file: Pa
         if draft["assets"]:
             raise ReleaseError("The draft already has uploaded assets. Rerun the failed publication job to reuse its signed artifacts.")
         url = draft["html_url"]
-    else:
-        existing = tag_commit(repository, version)
-        if existing is not None and existing != source_sha:
-            raise ReleaseError(f"Tag {version} differs from the approved commit.")
+    existing = tag_commit(repository, version)
+    if existing is not None and existing != source_sha:
+        raise ReleaseError(f"Tag {version} differs from the approved commit.")
+    if not releases:
         url = run([
             "gh", "release", "create", version, "--repo", repository, "--draft",
             "--target", source_sha, "--title", version, "--notes-file", str(notes_file),
             f"--prerelease={'true' if prerelease else 'false'}",
         ]).strip()
-    try:
-        ensure_tag(repository, version, source_sha)
-    except ReleaseError as error:
-        raise ReleaseError(f"Draft saved at {url}, but tag creation was not confirmed: {error}") from error
+    # Only the dispatched workflow knows which commit GitHub resolved for main.
+    # prepare_draft creates the tag after matching its checkout to the draft.
     try:
         run(["gh", "workflow", "run", "release.yml", "--repo", repository,
              "--ref", "main", "-f", f"version={version}",
              "-f", f"prerelease={str(prerelease).lower()}"])
     except ReleaseError as error:
-        raise ReleaseError(f"Tag {version} and draft saved at {url}, but workflow dispatch was not confirmed. "
+        raise ReleaseError(f"Draft saved at {url}, but workflow dispatch was not confirmed. "
                            f"Check Actions before retrying Publish Release: {error}") from error
-    return (f"Tag: {version} ({source_sha})\nDraft: {url}\nActions: https://github.com/{repository}/actions/workflows/release.yml\n"
+    return (f"Version: {version} ({source_sha})\nDraft: {url}\nActions: https://github.com/{repository}/actions/workflows/release.yml\n"
             "Approve signing in GitHub; CI then uploads assets and publishes. No local wait is needed.")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    start = commands.add_parser("start", help="Create the approved tag and draft, then dispatch publication without waiting")
+    start = commands.add_parser("start", help="Create the approved draft and dispatch publication without waiting")
     start.add_argument("--repo", required=True)
     start.add_argument("--version", required=True)
     start.add_argument("--source-sha", required=True)

@@ -46,6 +46,7 @@ def app_fixture(root: Path) -> Path:
     (contents / "Info.plist").write_bytes(plistlib.dumps({
         "CFBundleExecutable": release.APP_NAME, "CFBundleIdentifier": release.APP_IDENTIFIER,
         "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "23",
+        "ProxyRelayReleaseVersion": "1.2.3",
     }))
     return app
 
@@ -176,6 +177,8 @@ class SigningTests(unittest.TestCase):
         nested.unlink()
         with self.assertRaisesRegex(release.ReleaseError, "CFBundleShortVersionString"):
             release.validate_app(tools, self.root, "v1.2.4", "23")
+        with self.assertRaisesRegex(release.ReleaseError, "ProxyRelayReleaseVersion"):
+            release.validate_app(tools, self.root, "v1.2.3-beta.1", "23")
         tools.run.side_effect = [success(b"arm64\n"), success(), success(plistlib.dumps({"com.apple.security.get-task-allow": True}))]
         with self.assertRaisesRegex(release.ReleaseError, "Nonempty app entitlements"):
             release.validate_app(tools, self.root, "v1.2.3", "23")
@@ -272,7 +275,7 @@ class NativeImageTests(unittest.TestCase):
         original_digest = release.digest(self.image)
         capacity = release.image_information(self.tools, self.image, "UDZO")
         with release.mounted_image(self.tools, self.image, self.root / "input-mount", readonly=True) as mount:
-            app = release.validate_app(self.tools, mount, "v1.2.3-beta.1", "23")
+            app = release.validate_app(self.tools, mount, "v1.2.3", "23")
             self.assertEqual(release.layout_contents(mount), self.layout)
             executable_size = (app / "Contents" / "MacOS" / release.APP_NAME).stat().st_size
         writable = self.root / "writable.dmg"

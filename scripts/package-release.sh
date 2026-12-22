@@ -111,8 +111,9 @@ for path in "$app_path" "$binary_path"; do
 done
 
 app_version="$(plutil -extract CFBundleShortVersionString raw "$app_path/Contents/Info.plist")"
-if [[ "$app_version" != "$marketing_version" ]]; then
-  echo "Staged $app_name version $app_version does not match $version." >&2
+release_version="$(plutil -extract ProxyRelayReleaseVersion raw "$app_path/Contents/Info.plist")"
+if [[ "$app_version" != "$marketing_version" || "$release_version" != "$asset_version" ]]; then
+  echo "Staged $app_name version $release_version ($app_version) does not match $version." >&2
   exit 1
 fi
 

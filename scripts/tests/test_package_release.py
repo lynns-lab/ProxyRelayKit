@@ -37,6 +37,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "CFBundleIdentifier": "com.example.proxyrelay-release-fixture",
                     "CFBundlePackageType": "APPL",
                     "CFBundleShortVersionString": "1.2.3",
+                    "ProxyRelayReleaseVersion": "1.2.3",
                     "CFBundleVersion": "1",
                 },
                 output,
@@ -108,11 +109,13 @@ class PackageReleaseTests(unittest.TestCase):
 
     def test_version_mismatch_does_not_create_a_mislabeled_dmg(self):
         output = self.root / "wrong-version"
-        result = self.run_package("--version", "v1.2.4", "--dist-root", str(self.dist), "--output-dir", str(output))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("1.2.3", result.stderr)
-        self.assertIn("1.2.4", result.stderr)
-        self.assertFalse(output.exists())
+        for version in ("v1.2.4", "v1.2.3-beta.2"):
+            with self.subTest(version=version):
+                result = self.run_package("--version", version, "--dist-root", str(self.dist), "--output-dir", str(output))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("1.2.3", result.stderr)
+                self.assertIn(version, result.stderr)
+                self.assertFalse(output.exists())
 
     def test_source_app_cannot_be_used_as_output_directory(self):
         result = self.run_package(
@@ -134,11 +137,11 @@ class PackageReleaseTests(unittest.TestCase):
     def test_headless_image_preserves_app_and_layout(self):
         output = self.root / "release with spaces"
         result = self.run_package(
-            "--version", "v1.2.3-beta.1", "--dist-root", str(self.dist), "--output-dir", str(output)
+            "--version", "v1.2.3", "--dist-root", str(self.dist), "--output-dir", str(output)
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("for validation only", result.stderr)
-        archive = output / "ProxyRelay_1.2.3-beta.1.dmg"
+        archive = output / "ProxyRelay_1.2.3.dmg"
         self.assertEqual(list(output.iterdir()), [archive])
         self.assertEqual(build_dmg.app_manifest(self.app), self.original_app)
         information = plistlib.loads(subprocess.check_output(["hdiutil", "imageinfo", "-plist", str(archive)]))

@@ -180,6 +180,7 @@ def validate_app(tools: NativeTools, mount: Path, version: str, build_number: st
     for name, expected in {
         "CFBundleIdentifier": APP_IDENTIFIER, "CFBundleExecutable": APP_NAME, "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": numeric_version, "CFBundleVersion": build_number,
+        "ProxyRelayReleaseVersion": version[1:],
     }.items():
         if info.get(name) != expected:
             raise ReleaseError(f"The app {name} does not match the release contract.")
