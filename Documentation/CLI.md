@@ -1,16 +1,22 @@
 # Using the command line
 
-Run these commands from the repository root on macOS 27 or later with Xcode 27
-or later. You need Proxyman for Mac with its bundled CLI and MCP server.
+The [Mac app](../README.md#install-the-mac-app) includes the CLI. If you
+installed ProxyRelay in Applications, run the executable with `--cli`.
+
+```sh
+/Applications/ProxyRelay.app/Contents/MacOS/ProxyRelay --cli status --json
+/Applications/ProxyRelay.app/Contents/MacOS/ProxyRelay --cli setup
+/Applications/ProxyRelay.app/Contents/MacOS/ProxyRelay --cli devices
+```
+
+To run the same commands from source, use Xcode 27 or later and run these
+commands from the repository root.
 
 ```sh
 swift run --package-path Host proxyrelay status --json
 swift run --package-path Host proxyrelay setup
 swift run --package-path Host proxyrelay devices
 ```
-
-You can also run the same commands using the app executable with `--cli`,
-for example `ProxyRelay.app/Contents/MacOS/ProxyRelay --cli status --json`.
 
 If Proxyman's MCP server is off, turn it on in Proxyman or run `setup` with
 `--enable-mcp`. This keeps the server enabled after teardown.
@@ -46,11 +52,13 @@ still prints the available results on standard output.
 
 ## Remove the relay
 
-Keep Proxyman open and run the following command.
+Keep Proxyman open and run `teardown`.
 
 ```sh
-swift run --package-path Host proxyrelay teardown
+/Applications/ProxyRelay.app/Contents/MacOS/ProxyRelay --cli teardown
 ```
+
+From source, run `swift run --package-path Host proxyrelay teardown`.
 
 Teardown disables the relay's External Proxy route and removes the launch
 agent. It leaves the system proxy and launch override unchanged. Restore
