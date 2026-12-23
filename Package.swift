@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ProxyRelayKit",
-    platforms: [.iOS(.v17), .macOS("27.0")],
+    platforms: [.iOS(.v16), .macOS("27.0")],
     products: [
         .library(name: "ProxyRelayKit", targets: ["ProxyRelayKit"])
     ],

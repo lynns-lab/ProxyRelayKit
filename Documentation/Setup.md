@@ -17,10 +17,11 @@ doesn't change VPN routes or add support for IPv6-only destinations or UDP.
 
 1. Install and trust Proxyman's CA certificate in the simulator you use.
 2. Add `https://github.com/lynns-lab/ProxyRelayKit.git` as a Swift package
-   dependency and link the **ProxyRelayKit** product to your app. The SDK
-   supports iOS 17 and later.
-3. Call the SDK on the main actor at launch, before creating sessions or web
-   views. Limit the call to your debugging configuration.
+   dependency and link the **ProxyRelayKit** product to your app. The package
+   supports deployment targets of iOS 16 and later.
+3. Call `SimulatorProxy.install()` on the main actor at launch, before creating
+   sessions or web views. Proxying requires an iOS 17 or later simulator.
+   If your app supports iOS 16, guard the call with `if #available`.
 
 ```swift
 import ProxyRelayKit
@@ -28,7 +29,9 @@ import ProxyRelayKit
 @MainActor
 func prepareNetworking() async throws {
     #if DEBUG && targetEnvironment(simulator)
-    try await SimulatorProxy.install()
+    if #available(iOS 17, *) {
+        try await SimulatorProxy.install()
+    }
     #endif
 }
 ```

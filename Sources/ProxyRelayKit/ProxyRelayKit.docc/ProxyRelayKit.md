@@ -4,8 +4,9 @@ Inspect traffic from an iOS Simulator app in Proxyman while your Mac stays conne
 
 ## Overview
 
-Add the ProxyRelayKit product to an app targeting iOS 17 or later. The package
-also builds on macOS 27 or later. Only iOS Simulator installs the proxy.
+You can link ProxyRelayKit to apps targeting iOS 16 or later. The package
+also builds on macOS 27 or later. Proxying requires an iOS 17 or later
+simulator.
 
 Start the relay on your Mac and trust Proxyman's certificate in the simulator.
 To inspect HTTPS content, enable SSL Proxying for the hosts you want to inspect.
@@ -14,8 +15,13 @@ Call ``SimulatorProxy/install(socksProxyPort:)`` before the first request.
 ```swift
 import ProxyRelayKit
 
+@MainActor
 func prepareNetworking() async throws {
-    try await SimulatorProxy.install()
+    #if DEBUG && targetEnvironment(simulator)
+    if #available(iOS 17, *) {
+        try await SimulatorProxy.install()
+    }
+    #endif
 }
 ```
 
