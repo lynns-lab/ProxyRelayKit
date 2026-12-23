@@ -35,6 +35,7 @@ struct SimulatorProxyTests {
     }
 
     #if os(iOS) && targetEnvironment(simulator)
+    @available(iOS 17, *)
     @Test @MainActor
     func installationAppliesOnceToWebKitAndBackgroundTransfers() async throws {
         let restore = try #require(try SimulatorProxy.install(httpPort: 9090))
@@ -59,6 +60,7 @@ struct SimulatorProxyTests {
         #expect(script.contains("PROXY 127.0.0.1:9090; DIRECT"))
     }
     #else
+    @available(iOS 17, *)
     @Test @MainActor
     func installationIsInertOutsideSimulator() async throws {
         try await SimulatorProxy.install()
@@ -67,6 +69,7 @@ struct SimulatorProxyTests {
     }
     #endif
 
+    @available(iOS 17, *)
     @Test(.timeLimit(.minutes(1))) @MainActor
     func httpsRequestReachesTheLocalProxy() async throws {
         let parameters = NWParameters.tcp

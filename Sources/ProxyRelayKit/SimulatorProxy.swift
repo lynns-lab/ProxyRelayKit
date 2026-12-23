@@ -5,6 +5,7 @@ import WebKit
 import os
 
 /// Routes network requests from an iOS Simulator app through Proxyman.
+@available(iOS 17, *)
 public enum SimulatorProxy {
     /// Installs the active Mac proxy for the lifetime of the simulator app.
     ///
@@ -115,6 +116,7 @@ public enum SimulatorProxy {
 
 #if os(iOS) && targetEnvironment(simulator)
 // After installation the dynamic calls below invoke the original factories.
+@available(iOS 17, *)
 private extension WKWebsiteDataStore {
     @objc dynamic class func proxyRelayKit_nonPersistent() -> WKWebsiteDataStore {
         let store = proxyRelayKit_nonPersistent()
@@ -132,6 +134,7 @@ private extension WKWebsiteDataStore {
     }
 }
 
+@available(iOS 17, *)
 private extension URLSessionConfiguration {
     @objc dynamic class func proxyRelayKit_background(withIdentifier identifier: String) -> URLSessionConfiguration {
         let configuration = proxyRelayKit_background(withIdentifier: identifier)

@@ -27,7 +27,7 @@ proxy at launch. The automatic relay stays installed when you quit ProxyRelay.
 
 | Where you're testing | How to connect |
 | --- | --- |
-| [iOS Simulator](Documentation/Setup.md#ios-simulator) | Add the ProxyRelayKit Swift package to your app and call `SimulatorProxy.install()` before the first request. Requires iOS 17 or later. |
+| [iOS Simulator](Documentation/Setup.md#ios-simulator) | Apps targeting iOS 16 or later can link ProxyRelayKit. On iOS 17 or later, call `SimulatorProxy.install()` before the first request. |
 | [iPhone or iPad](Documentation/Setup.md#iphone-or-ipad) | Open **Devices** and enter the server and port in the device's Wi-Fi proxy settings. No SDK is required. |
 
 For an iPhone or iPad, you can [start a temporary relay](Documentation/Setup.md#use-a-temporary-relay)
