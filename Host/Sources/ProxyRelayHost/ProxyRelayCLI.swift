@@ -14,14 +14,53 @@ import Foundation
         ProcessInfo.processInfo.environment[ProxymanAgent.agentEnvironmentKey] == "1"
     }
 
+    struct Guidance: Encodable {
+        let systemProxy = "Automatic relay requires the Mac system proxy and Proxyman's launch override to stay off so other Mac apps can use the VPN without going through Proxyman."
+        let capture = "Use SimulatorProxy.install() in the simulator app or set the device's Wi-Fi proxy to Proxyman using the address and port from 'devices'."
+        let nextStep: String?
+
+        init(_ status: MacProxyStatus) {
+            if let warning = status.setupWarning {
+                nextStep = warning
+            } else if !status.registered {
+                nextStep = "To use automatic relay, stop any temporary relay in ProxyRelay, then run 'setup'. It turns off Proxyman's system proxy and launch override for you."
+            } else if status.needsProxyChange {
+                nextStep = "Run 'setup' again to turn off Proxyman's system proxy and launch override automatically."
+            } else if !status.proxymanRunning {
+                nextStep = "Open Proxyman and check 'status' again."
+            } else if status.needsRefresh || status.externalProxy != .proxyRelay {
+                nextStep = "Run 'setup' again to update the relay and reconnect Proxyman."
+            } else if status.publishedProxymanPort == nil {
+                nextStep = "Wait for the relay to start and check 'status' again. If the relay stays 'Not ready', rerun 'setup'."
+            } else {
+                nextStep = nil
+            }
+        }
+    }
+
+    struct StatusReport: Encodable {
+        let status: MacProxyStatus
+
+        private enum CodingKeys: String, CodingKey { case guidance }
+
+        func encode(to encoder: Encoder) throws {
+            try status.encode(to: encoder)
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(Guidance(status), forKey: .guidance)
+        }
+    }
+
     private static let help = """
         Usage: proxyrelay <command>
-          status [--json]               Inspect the Mac without changing settings.
+          status [--json]               Check settings and next steps without making changes.
           setup [--enable-mcp] [--json] Start Proxyman and the relay, turn off Proxyman's
                                         system proxy and route External Proxy through ProxyRelay.
           teardown [--json]             Disconnect ProxyRelay and unregister the relay.
           devices [--json]              Show Proxyman and wired device addresses and port.
 
+        Run setup to turn off Proxyman's system proxy and its launch override.
+        Keep both off to avoid routing other Mac apps through Proxyman.
+        Use SimulatorProxy.install() in the simulator or 'devices' for iPhone and iPad.
         --enable-mcp enables Proxyman's MCP server persistently. No certificates are installed.
         """
 
@@ -53,13 +92,23 @@ import Foundation
                 }
                 let status = try await RelayController.manage(action, enableMCP: args.contains("--enable-mcp"))
                 if machine {
-                    FileHandle.standardOutput.write(try json(status))
+                    let data = action == .status ? try json(StatusReport(status: status)) : try json(status)
+                    FileHandle.standardOutput.write(data)
                 } else {
+                    func state(_ value: Bool?) -> String { value.map { $0 ? "on" : "off" } ?? "unknown" }
                     print(status.ready ? "Ready" : "Not ready")
                     print("Relay: \(status.registered ? "registered" : "not registered")")
                     print("Proxyman: \(status.proxymanPort.map(String.init) ?? "not listening")")
                     print("External Proxy: \(status.externalProxy?.rawValue ?? "unknown")")
-                    print("System Proxy: \(status.systemProxy.map { $0 ? "on" : "off" } ?? "unknown")")
+                    print("System Proxy: \(state(status.systemProxy))")
+                    print("Proxyman System Proxy: \(state(status.proxymanSystemProxy))")
+                    print("Override at Launch: \(state(status.overrideAtLaunch))")
+                    if action == .status {
+                        let guidance = Guidance(status)
+                        if let next = guidance.nextStep { print(next) }
+                        print(guidance.systemProxy)
+                        print(guidance.capture)
+                    }
                 }
             }
             return 0

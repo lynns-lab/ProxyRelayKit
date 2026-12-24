@@ -2,8 +2,16 @@
 
 Open ProxyRelay on your Mac and select **Proxyman** in the sidebar.
 Turn on **Relay automatically with Proxyman** and choose **Set Up Relay**.
-If Proxyman's MCP server is off, choose **Enable MCP and Set Up**. Wait for
-**Listening** next to **IPv4 Relay**. **Endpoints** shows both proxy addresses.
+If Proxyman's MCP server is off, choose **Enable MCP and Set Up**.
+
+If Proxyman has turned on the Mac system proxy, setup turns it off and
+disables the launch override for you. This keeps other Mac apps from routing
+through Proxyman. If either setting turns back on, choose **Update Relay…**.
+If the Mac uses a proxy that Proxyman doesn't control, check **System Settings
+→ Network** first. Leave any proxy required by your VPN or organization on.
+
+Wait for **Listening** next to **IPv4 Relay**. **Endpoints** shows both
+proxy addresses.
 
 ProxyRelay checks the relay status automatically. Choose **Update Relay**
 below the switch after upgrading ProxyRelay or changing Proxyman's port or

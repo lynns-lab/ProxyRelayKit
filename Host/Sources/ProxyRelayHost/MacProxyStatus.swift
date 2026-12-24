@@ -146,17 +146,40 @@ struct MacProxyStatus: Encodable {
         let route = try Route.read(tools("get_external_proxy", [:]))
         externalProxy = route.route
         targetsRelay = route.targetsRelay
-        ready = relayListening
-            && relay.systemProxy == false && !enabled && !auto && externalProxy == .proxyRelay
+        ready = relayListening && systemProxyOff && externalProxy == .proxyRelay
+    }
+
+    var systemProxyOff: Bool {
+        systemProxy == false && proxymanSystemProxy == false && overrideAtLaunch == false
+    }
+
+    var needsProxyChange: Bool {
+        proxymanSystemProxy == true || overrideAtLaunch == true
+    }
+
+    private var setupBlocker: RelayError? {
+        if externalProxy == .conflict {
+            return RelayError(localized: "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay.")
+        }
+        guard systemProxy == false || proxymanSystemProxy == true else {
+            if systemProxy == true {
+                return RelayError(localized: "Automatic relay requires the Mac system proxy to be off. Check Network in System Settings. Leave any proxy required by your VPN or organization on.")
+            }
+            return RelayError(localized: "Could not confirm that the Mac system proxy is off.")
+        }
+        return nil
+    }
+
+    var setupWarning: String? {
+        if let setupBlocker { return setupBlocker.message }
+        if proxymanRunning && proxymanPort == nil {
+            return String(localized: "Proxyman is not listening. Check the proxy port in Proxyman.")
+        }
+        return nil
     }
 
     func checkSetup() throws {
-        guard externalProxy != .conflict else {
-            throw RelayError(localized: "Proxyman already has a different External Proxy configuration. Resolve the conflict before setting up the relay.")
-        }
-        guard systemProxy == false || proxymanSystemProxy == true else {
-            throw RelayError(localized: "Could not confirm that the Mac system proxy is off.")
-        }
+        if let setupBlocker { throw setupBlocker }
     }
 
     var usesRelay: Bool { externalProxy == .proxyRelay || externalProxy == .paused }
@@ -173,7 +196,7 @@ struct MacProxyStatus: Encodable {
 
     func checkSystemProxyOff() throws {
         try checkSetup()
-        guard systemProxy == false, proxymanSystemProxy == false, overrideAtLaunch == false else {
+        guard systemProxyOff else {
             throw RelayError(localized: "Could not confirm that the Mac system proxy and Proxyman’s launch override are off.")
         }
     }

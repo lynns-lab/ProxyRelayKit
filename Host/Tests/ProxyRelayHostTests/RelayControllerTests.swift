@@ -4,7 +4,7 @@ import Network
 import Synchronization
 import Testing
 @_spi(ProxyRelayHost) import ProxyRelayKit
-@testable import ProxyRelayHost
+@_spi(AppBootstrap) @testable import ProxyRelayHost
 
 @Suite(.serialized)
 struct RelayControllerTests {
@@ -222,6 +222,64 @@ struct RelayControllerTests {
         #expect(throws: RelayError.self) { try proxyStatus(external: external) }
         external["socks"] = nil
         #expect(throws: RelayError.self) { try proxyStatus(external: external) }
+    }
+
+    @Test
+    func statusExplainsHowToSetUpProxymanWithoutEnablingTheMacProxy() throws {
+        let firstRun = try proxyStatus(publishedPort: nil, systemProxy: true, override: true, registered: false)
+        let report = ProxyRelayCLI.StatusReport(status: firstRun)
+        let data = try JSONEncoder().encode(report)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["systemProxy"] as? Bool == true)
+        #expect(json["overrideAtLaunch"] as? Bool == true)
+        #expect(json["ready"] as? Bool == false)
+        let guidance = try #require(json["guidance"] as? [String: String])
+        #expect(guidance["nextStep"]?.contains("'setup'") == true)
+        #expect(guidance["systemProxy"]?.contains("stay off") == true)
+        #expect(guidance["capture"]?.contains("SimulatorProxy.install()") == true)
+        #expect(guidance["capture"]?.contains("'devices'") == true)
+
+        let launchOnly = try proxyStatus(host: "127.0.0.1", overrideAtLaunch: true)
+        #expect(ProxyRelayCLI.Guidance(launchOnly).nextStep?.contains("'setup'") == true)
+        let ready = try proxyStatus(host: "127.0.0.1")
+        #expect(ProxyRelayCLI.Guidance(ready).nextStep == nil)
+    }
+
+    @Test
+    func switchingToAutomaticRelayCoversTemporaryListenersBeforeAndAfterRouting() throws {
+        for host in ["", "127.0.0.1"] {
+            let temporary = try proxyStatus(host: host, publishedPort: nil, registered: false)
+            let next = try #require(ProxyRelayCLI.Guidance(temporary).nextStep)
+            #expect(next.contains("stop any temporary relay"))
+            #expect(next.contains("'setup'"))
+        }
+    }
+
+    @Test
+    func statusDistinguishesAnIdleProxymanFromAStartingRelay() throws {
+        let idle = try proxyStatus(publishedPort: nil, systemProxy: true, override: true,
+                                   registered: false, listening: false)
+        let checkPort = try #require(ProxyRelayCLI.Guidance(idle).nextStep)
+        #expect(checkPort == String(localized: "Proxyman is not listening. Check the proxy port in Proxyman."))
+
+        let starting = try proxyStatus(host: "127.0.0.1", publishedPort: nil)
+        let retry = try #require(ProxyRelayCLI.Guidance(starting).nextStep)
+        #expect(retry.contains("'status'"))
+        #expect(retry.contains("'setup'"))
+    }
+
+    @Test
+    func statusReportsSetupBlockersBeforeSuggestingChanges() throws {
+        let other = try proxyStatus(systemProxy: true, overrideAtLaunch: true)
+        let conflict = try proxyStatus(host: "proxy.example", systemProxy: true, override: true)
+        let stopped = try MacProxyStatus(relay: RelaySnapshot(systemProxy: true), tools: nil)
+        for status in [other, conflict, stopped] {
+            let warning = try #require(status.setupWarning)
+            #expect(ProxyRelayCLI.Guidance(status).nextStep == warning)
+            #expect(throws: RelayError.self) {
+                try status.configureSystemProxy { name, _ in Issue.record("Unexpected change: \(name)") }
+            }
+        }
     }
 
     @Test
