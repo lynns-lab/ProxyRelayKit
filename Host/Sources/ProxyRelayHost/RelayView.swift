@@ -358,9 +358,35 @@ extension MacProxyStatus.Route {
         return model.snapshot?.proxymanRunning == true ? model.snapshot?.port : nil
     }
 
-    private var systemProxyStatus: String {
-        guard let enabled = model.snapshot?.systemProxy else { return String(localized: "Unknown") }
-        return enabled ? String(localized: "On") : String(localized: "Off")
+    private func proxySetting(_ title: LocalizedStringKey, enabled: Bool?, warning: LocalizedStringKey) -> some View {
+        LabeledContent {
+            if let enabled {
+                if enabled {
+                    Label("On", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                } else {
+                    Label("Off", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+            } else {
+                Text("Unknown")
+            }
+        } label: {
+            Text(title)
+            if enabled == true { Text(warning) }
+        }
+    }
+
+    @ViewBuilder
+    private var proxyGuidance: some View {
+        if let warning = model.status?.setupWarning {
+            Text(warning)
+        } else if model.status == nil, model.statusError != nil, model.snapshot?.proxymanRunning == true {
+            let action = registered ? String(localized: "Enable MCP and Update") : String(localized: "Enable MCP and Set Up")
+            Text("If Proxyman’s MCP server is off, choose “\(action)” when setting up the relay.")
+        } else if registered && model.status?.needsProxyChange == true {
+            Text("Choose “Update Relay…” to turn off Proxyman’s system proxy and launch override.")
+        } else if model.status?.systemProxyOff == true {
+            Text("With both settings off, other Mac apps can use the VPN without going through Proxyman.")
+        }
     }
 
     public var body: some View {
@@ -376,14 +402,27 @@ extension MacProxyStatus.Route {
                     }
                 }
                 .accessibilityValue(model.title)
-                LabeledContent("Mac System Proxy", value: systemProxyStatus)
-                Toggle("Relay automatically with Proxyman", isOn: Binding(
+                proxySetting("Mac System Proxy", enabled: model.snapshot?.systemProxy,
+                             warning: "Other Mac apps may also use this proxy.")
+                if model.status?.proxymanSystemProxy == true, model.snapshot?.systemProxy != true {
+                    proxySetting("Proxyman System Proxy", enabled: model.status?.proxymanSystemProxy,
+                                 warning: "Other Mac apps may also use this proxy.")
+                }
+                proxySetting("Override at Proxyman Launch", enabled: model.status?.overrideAtLaunch,
+                             warning: "Proxyman turns the system proxy back on when it starts.")
+                Toggle(isOn: Binding(
                     get: { registered },
                     set: { enabled in
                         if enabled { confirmSetup = true }
                         else { confirmStop = true }
                     }
-                ))
+                )) {
+                    Text("Relay automatically with Proxyman")
+                    if !registered, !model.manual.inUse, model.status?.setupWarning == nil,
+                       model.status?.needsProxyChange == true {
+                        Text("Turn this on and choose “Set Up Relay”. ProxyRelay turns off both Proxyman settings for you.")
+                    }
+                }
                 .toggleStyle(.switch)
                 .disabled(model.snapshot == nil || !model.canChange || model.manual.inUse)
                 .confirmationDialog("Remove the automatic relay?", isPresented: $confirmStop) {
@@ -410,9 +449,7 @@ extension MacProxyStatus.Route {
             } header: {
                 Text("Relay")
             } footer: {
-                if model.snapshot?.systemProxy == true {
-                    Text("The Mac system proxy is on. Traffic from other apps may also pass through Proxyman.")
-                }
+                if !model.manual.inUse { proxyGuidance }
             }
             Section("Endpoints") {
                 LabeledContent("Proxyman", value: port.map { "127.0.0.1:\($0)" } ?? "—")

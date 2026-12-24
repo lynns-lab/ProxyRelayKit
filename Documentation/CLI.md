@@ -42,6 +42,16 @@ Proxy configuration, resolve the conflict before running setup again.
 Use `status --json` to check the `ready` field. A successful status command
 means the check completed. The relay may still be waiting for Proxyman.
 
+Read `guidance.nextStep` when present. If Proxyman has turned on the system
+proxy, `setup` turns it off and disables the launch override. If another app
+controls the proxy, check the Mac’s network settings first. Leave any proxy
+required by your VPN or organization in place.
+
+For automatic relay, keep `systemProxy`, `proxymanSystemProxy` and
+`overrideAtLaunch` off. The `guidance.systemProxy` and `guidance.capture`
+fields explain why and how to connect the simulator app or device directly
+to Proxyman. A missing setting means its value is unknown.
+
 Use `devices` to find the Mac address and Proxyman port to enter on an iPhone
 or iPad. The wired address is available when Xcode has a connection to the
 device. Both commands leave the settings unchanged.

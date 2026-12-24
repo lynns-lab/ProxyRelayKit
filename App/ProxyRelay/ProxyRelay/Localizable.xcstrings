@@ -2071,6 +2071,144 @@
         }
       }
     },
+    "Automatic relay requires the Mac system proxy to be off. Check Network in System Settings. Leave any proxy required by your VPN or organization on." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "يتطلب الترحيل التلقائي إيقاف وكيل النظام على Mac. تحقق من قسم الشبكة في إعدادات النظام. اترك الوكيل قيد التشغيل إذا كانت شبكة VPN أو مؤسستك تتطلبه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Für das automatische Relay muss der Systemproxy des Mac deaktiviert sein. Prüfe „Netzwerk“ in den Systemeinstellungen. Lass den Proxy aktiviert, wenn dein VPN oder deine Organisation ihn benötigt."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Automatic relay requires the Mac system proxy to be off. Check Network in System Settings. Leave any proxy required by your VPN or organisation on."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Automatic relay requires the Mac system proxy to be off. Check Network in System Settings. Leave any proxy required by your VPN or organisation on."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "El repetidor automático requiere que el proxy del sistema del Mac esté desactivado. Comprueba la sección Red de Ajustes del Sistema. Si tu VPN u organización requiere un proxy, déjalo activado."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "El repetidor automático requiere que el proxy del sistema de la Mac esté desactivado. Revisa Red en Configuración del Sistema. Si tu VPN u organización requiere un proxy, déjalo activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Le relais automatique nécessite de désactiver le proxy système du Mac. Vérifiez la rubrique Réseau dans Réglages Système. Laissez activé tout proxy requis par votre VPN ou votre organisation."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Le relais automatique exige que le proxy système du Mac soit désactivé. Vérifiez la section Réseau dans Réglages système. Laissez activé tout proxy requis par votre VPN ou votre organisation."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "ऑटोमैटिक रिले के लिए Mac की सिस्टम प्रॉक्सी बंद होनी चाहिए। सिस्टम सेटिंग्ज़ में नेटवर्क देखें। अगर आपके VPN या संगठन के लिए प्रॉक्सी ज़रूरी है तो उसे चालू रखें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Relai otomatis memerlukan proksi sistem Mac dalam keadaan mati. Periksa Jaringan di Pengaturan Sistem. Biarkan proksi tetap menyala jika diperlukan oleh VPN atau organisasi Anda."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Il relay automatico richiede che il proxy di sistema del Mac sia disattivato. Controlla la sezione Rete in Impostazioni di Sistema. Lascia attivi i proxy richiesti dalla VPN o dalla tua organizzazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自動中継には Mac のシステムプロキシをオフにする必要があります。「システム設定」の「ネットワーク」で確認してください。VPN や組織で必要なプロキシはオンのままにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "자동 릴레이를 사용하려면 Mac 시스템 프록시가 꺼져 있어야 합니다. 시스템 설정에서 네트워크를 확인하십시오. VPN이나 조직에서 요구하는 프록시는 켜 두십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Voor automatische relay moet de systeemproxy van de Mac uitstaan. Controleer ‘Netwerk’ in Systeeminstellingen. Laat een proxy die je VPN of organisatie vereist ingeschakeld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "A retransmissão automática exige que o proxy do sistema do Mac esteja desativado. Confira Rede nos Ajustes do Sistema. Mantenha ativados os proxies exigidos pela VPN ou pela sua organização."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "A retransmissão automática requer que o proxy do sistema do Mac esteja desativado. Verifique Rede nas Definições do Sistema. Mantenha ativos os proxies exigidos pela VPN ou pela sua organização."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pentru releul automat, proxy-ul de sistem al Mac-ului trebuie să fie dezactivat. Verificați secțiunea Rețea din Configurări sistem. Lăsați activat orice proxy necesar pentru VPN sau impus de organizația dvs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Для автоматической ретрансляции системный прокси-сервер Mac должен быть выключен. Проверьте раздел «Сеть» в Системных настройках. Не выключайте прокси-сервер, если он необходим для VPN или его требует ваша организация."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "รีเลย์อัตโนมัติต้องปิดพร็อกซีระบบของ Mac ตรวจสอบเครือข่ายในการตั้งค่าระบบ หาก VPN หรือองค์กรของคุณกำหนดให้ใช้พร็อกซี ให้เปิดพร็อกซีนั้นไว้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Otomatik aktarım için Mac sistem proxy’si kapalı olmalıdır. Sistem Ayarları’ndaki Ağ bölümünü denetleyin. VPN’inizin veya kuruluşunuzun gerektirdiği proxy’leri açık bırakın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自动中继需要关闭 Mac 系统代理。请在“系统设置”中检查“网络”。如果 VPN 或组织要求使用代理，请保持该代理开启。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "自動中繼需要關閉Mac系統代理伺服器。請在「系統設定」中檢查「網路」。若VPN或組織要求使用代理伺服器，請保持該代理伺服器開啟。"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
@@ -3309,6 +3447,144 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "正在檢查Proxyman"
+          }
+        }
+      }
+    },
+    "Choose “Update Relay…” to turn off Proxyman’s system proxy and launch override." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "اختر \"تحديث المرحِّل…\" لإيقاف وكيل النظام في Proxyman وتجاوز الإعدادات عند التشغيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Wähle „Aktualisieren …“, um den Systemproxy von Proxyman und das Überschreiben beim Start zu deaktivieren."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Choose “Update Relay…” to turn off Proxyman’s system proxy and launch override."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Choose “Update Relay…” to turn off Proxyman’s system proxy and launch override."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Elige “Actualizar…” para desactivar el proxy del sistema de Proxyman y la sobrescritura al iniciar la app."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Elige “Actualizar…” para desactivar el proxy del sistema de Proxyman y la sobrescritura al iniciar la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Choisissez « Mettre à jour… » pour désactiver le proxy système de Proxyman et son remplacement au lancement."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Choisissez « Mettre à jour… » pour désactiver le proxy système de Proxyman et son remplacement au lancement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman की सिस्टम प्रॉक्सी और शुरू होने पर ओवरराइड बंद करने के लिए “रिले अपडेट करें…” चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pilih “Perbarui Relai…” untuk mematikan proksi sistem Proxyman dan penimpaan saat app dibuka."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Scegli “Aggiorna relay…” per disattivare il proxy di sistema di Proxyman e la sostituzione all’avvio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "「中継を更新…」を選ぶと、Proxyman のシステムプロキシと起動時の上書きがオフになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "‘릴레이 업데이트…’를 선택하여 Proxyman의 시스템 프록시와 실행 시 덮어쓰기를 끄십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kies ‘Werk relay bij…’ om de systeemproxy van Proxyman en het overschrijven bij het starten uit te schakelen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Escolha “Atualizar…” para desativar o proxy do sistema do Proxyman e a substituição ao abrir o app."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selecione “Atualizar…” para desativar o proxy do sistema do Proxyman e a substituição ao abrir a aplicação."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alegeți „Actualizați…” pentru a dezactiva proxy-ul de sistem Proxyman și suprascrierea la pornire."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Выберите «Обновить…», чтобы выключить системный прокси-сервер Proxyman и замену настроек при запуске."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "เลือก “อัปเดตรีเลย์…” เพื่อปิดพร็อกซีระบบของ Proxyman และการเขียนทับเมื่อเปิดแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman sistem proxy’sini ve açılışta geçersiz kılmayı kapatmak için “Güncelle…”yi seçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "选取“更新中继…”以关闭 Proxyman 的系统代理和启动时覆盖设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "選擇「更新中繼⋯」來關閉Proxyman的系統代理伺服器和啟動時覆寫設定。"
           }
         }
       }
@@ -8557,6 +8833,144 @@
         }
       }
     },
+    "If Proxyman’s MCP server is off, choose “%@” when setting up the relay." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "إذا كان خادم MCP في Proxyman متوقفًا، فاختر \"%@\" عند إعداد المرحِّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ist der MCP-Server von Proxyman deaktiviert, wähle beim Einrichten des Relays „%@“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "If Proxyman’s MCP server is off, choose “%@” when setting up the relay."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "If Proxyman’s MCP server is off, choose “%@” when setting up the relay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si el servidor MCP de Proxyman está desactivado, elige “%@” al configurar el repetidor."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si el servidor MCP de Proxyman está desactivado, elige “%@” al configurar el repetidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si le serveur MCP de Proxyman est désactivé, choisissez « %@ » lors de la configuration du relais."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si le serveur MCP de Proxyman est désactivé, choisissez « %@ » lors de la configuration du relais."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "अगर Proxyman का MCP सर्वर बंद है, तो रिले सेटअप करते समय “%@” चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Jika server MCP Proxyman mati, pilih “%@” saat mengatur relai."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Se il server MCP di Proxyman è disattivato, scegli “%@” durante la configurazione del relay."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman の MCP サーバがオフの場合は、中継の設定時に「%@」を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman의 MCP 서버가 꺼져 있는 경우 릴레이를 설정할 때 ‘%@’을(를) 선택하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Als de MCP-server van Proxyman uitstaat, kies je ‘%@’ bij het configureren van de relay."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Se o servidor MCP do Proxyman estiver desativado, escolha “%@” ao configurar o retransmissor."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Se o servidor MCP do Proxyman estiver desativado, selecione “%@” ao configurar o retransmissor."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dacă serverul MCP din Proxyman este dezactivat, alegeți „%@” la configurarea releului."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Если сервер MCP в Proxyman выключен, выберите «%@» при настройке ретранслятора."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "ถ้าเซิร์ฟเวอร์ MCP ของ Proxyman ปิดอยู่ ให้เลือก “%@” เมื่อตั้งค่ารีเลย์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman’ın MCP sunucusu kapalıysa aktarıcıyı ayarlarken “%@” seçeneğini seçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "如果 Proxyman 的 MCP 服务器已关闭，请在设置中继时选取“%@”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "若Proxyman的MCP伺服器已關閉，請在設定中繼時選擇「%@」。"
+          }
+        }
+      }
+    },
     "If your device can’t reach the Mac over Wi-Fi, connect it by USB and use the address shown here. Copy buttons in this section send values to the device." : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
@@ -11179,6 +11593,282 @@
         }
       }
     },
+    "Other Mac apps may also use this proxy." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "قد تستخدم تطبيقات Mac الأخرى هذا الوكيل أيضًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Andere Mac-Apps verwenden möglicherweise auch diesen Proxy."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Other Mac apps may also use this proxy."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Other Mac apps may also use this proxy."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Otras apps del Mac también podrían usar este proxy."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Otras apps de la Mac también podrían usar este proxy."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "D’autres apps du Mac peuvent aussi utiliser ce proxy."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "D’autres apps du Mac peuvent aussi utiliser ce proxy."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mac के अन्य ऐप्स भी इस प्रॉक्सी का इस्तेमाल कर सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "App Mac lain mungkin juga menggunakan proksi ini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Anche altre app del Mac potrebbero usare questo proxy."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "ほかのアプリの通信もこのプロキシを経由する場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "다른 Mac 앱도 이 프록시를 사용할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Andere Mac-apps kunnen deze proxy ook gebruiken."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Outros apps do Mac também podem usar este proxy."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Outras aplicações do Mac também podem usar este proxy."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Și alte aplicații de pe Mac pot utiliza acest proxy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Другие приложения Mac тоже могут использовать этот прокси-сервер."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "แอปอื่นๆ บน Mac อาจใช้พร็อกซีนี้ด้วย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Diğer Mac uygulamaları da bu proxy’yi kullanabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mac 上的其他 App 也可能使用此代理。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mac上的其他App也可能使用此代理伺服器。"
+          }
+        }
+      }
+    },
+    "Override at Proxyman Launch" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "التجاوز عند تشغيل Proxyman"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Beim Start von Proxyman überschreiben"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Override at Proxyman Launch"
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Override at Proxyman Launch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sobrescribir al iniciar Proxyman"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sobrescribir al iniciar Proxyman"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Remplacement au lancement de Proxyman"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Remplacement au lancement de Proxyman"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman शुरू होने पर ओवरराइड"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Timpa Saat Proxyman Dibuka"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sostituzione all’avvio di Proxyman"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 起動時の上書き"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 실행 시 덮어쓰기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Overschrijven bij starten van Proxyman"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Substituir ao Abrir o Proxyman"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Substituição ao abrir o Proxyman"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suprascriere la pornirea Proxyman"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Замена при запуске Proxyman"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "เขียนทับเมื่อเปิด Proxyman"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman Açılışında Geçersiz Kılma"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 启动时覆盖设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman啟動時覆寫設定"
+          }
+        }
+      }
+    },
     "Paused" : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
@@ -13107,6 +13797,282 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Proxyman傳回了不支援的MCP通訊協定版本。"
+          }
+        }
+      }
+    },
+    "Proxyman System Proxy" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "وكيل النظام في Proxyman"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Systemproxy von Proxyman"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman System Proxy"
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman System Proxy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy del sistema de Proxyman"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy del sistema de Proxyman"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy système de Proxyman"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy système de Proxyman"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman की सिस्टम प्रॉक्सी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proksi Sistem Proxyman"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy di sistema di Proxyman"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman のシステムプロキシ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 시스템 프록시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Systeemproxy van Proxyman"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy do Sistema do Proxyman"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy do sistema do Proxyman"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxy de sistem Proxyman"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Системный прокси-сервер Proxyman"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "พร็อกซีระบบของ Proxyman"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman Sistem Proxy’si"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 系统代理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman系統代理伺服器"
+          }
+        }
+      }
+    },
+    "Proxyman turns the system proxy back on when it starts." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "يعيد Proxyman تشغيل وكيل النظام عند بدء التشغيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman aktiviert den Systemproxy beim Start erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman turns the system proxy back on when it starts."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman turns the system proxy back on when it starts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman vuelve a activar el proxy del sistema al iniciarse."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman vuelve a activar el proxy del sistema al iniciarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman réactive le proxy système au lancement."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman réactive le proxy système au lancement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman शुरू होने पर सिस्टम प्रॉक्सी फिर से चालू कर देता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman menyalakan kembali proksi sistem saat dibuka."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "All’avvio, Proxyman riattiva il proxy di sistema."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman を起動すると、システムプロキシが再びオンになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman이 실행되면 시스템 프록시가 다시 켜집니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman schakelt de systeemproxy bij het starten weer in."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "O Proxyman reativa o proxy do sistema ao abrir."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "O Proxyman reativa o proxy do sistema ao abrir."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "La pornire, Proxyman reactivează proxy-ul de sistem."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "При запуске Proxyman снова включает системный прокси-сервер."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman จะเปิดพร็อกซีระบบอีกครั้งเมื่อเริ่มทำงาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman açıldığında sistem proxy’sini yeniden açar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman 启动时会重新打开系统代理。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Proxyman啟動時會重新開啟系統代理伺服器。"
           }
         }
       }
@@ -17665,144 +18631,6 @@
         }
       }
     },
-    "The Mac system proxy is on. Traffic from other apps may also pass through Proxyman." : {
-      "extractionState" : "manual",
-      "generatesSymbol" : false,
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "وكيل النظام على Mac مفعَّل. قد تمر بيانات تطبيقات أخرى عبر Proxyman أيضًا."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Der Systemproxy des Mac ist aktiviert. Daten anderer Apps können ebenfalls über Proxyman laufen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "The Mac system proxy is on. Traffic from other apps may also pass through Proxyman."
-          }
-        },
-        "en-IN" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "The Mac system proxy is on. Traffic from other apps may also pass through Proxyman."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "El proxy del sistema del Mac está activado. El tráfico de otras apps también podría pasar por Proxyman."
-          }
-        },
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "El proxy del sistema de la Mac está activado. El tráfico de otras apps también podría pasar por Proxyman."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Le proxy système du Mac est activé. Le trafic d’autres apps peut aussi passer par Proxyman."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Le proxy système du Mac est activé. Le trafic d’autres applications peut aussi passer par Proxyman."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mac की सिस्टम प्रॉक्सी चालू है। अन्य ऐप्स का ट्रैफ़िक भी Proxyman से गुज़र सकता है।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Proksi sistem Mac menyala. Lalu lintas dari app lain juga dapat melewati Proxyman."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Il proxy di sistema del Mac è attivo. Anche il traffico di altre app potrebbe passare attraverso Proxyman."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac のシステムプロキシがオンです。ほかのアプリの通信も Proxyman を経由する場合があります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mac 시스템 프록시가 켜져 있습니다. 다른 앱의 트래픽도 Proxyman을 거칠 수 있습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "De systeemproxy van de Mac staat aan. Verkeer van andere apps kan ook via Proxyman lopen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "O proxy do sistema do Mac está ativado. O tráfego de outros apps também pode passar pelo Proxyman."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "O proxy do sistema do Mac está ativado. O tráfego de outras apps também pode passar pelo Proxyman."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Serverul proxy de sistem al Mac-ului este activat. Traficul altor aplicații poate trece și el prin Proxyman."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Системный прокси-сервер Mac включен. Трафик других приложений также может проходить через Proxyman."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "พร็อกซีระบบของ Mac เปิดอยู่ การรับส่งข้อมูลของแอปอื่นอาจผ่าน Proxyman ด้วย"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mac sistem proxy’si açık. Diğer uygulamaların trafiği de Proxyman üzerinden geçebilir."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mac 系统代理已打开。其他 App 的流量也可能通过 Proxyman。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mac系統代理伺服器已開啟。其他App的流量也可能透過Proxyman傳送。"
-          }
-        }
-      }
-    },
     "The Proxyman MCP server could not handle %@." : {
       "extractionState" : "manual",
       "generatesSymbol" : false,
@@ -18627,6 +19455,144 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "要關閉外部代理伺服器並結束嗎？"
+          }
+        }
+      }
+    },
+    "Turn this on and choose “Set Up Relay”. ProxyRelay turns off both Proxyman settings for you." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "شغّل هذا الخيار واختر \"إعداد المرحِّل\". سيوقف ProxyRelay كلا الإعدادين في Proxyman."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aktiviere diese Option und wähle „Relay einrichten“. ProxyRelay deaktiviert beide Einstellungen in Proxyman."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Turn this on and choose “Set Up Relay”. ProxyRelay turns off both Proxyman settings for you."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Turn this on and choose “Set Up Relay”. ProxyRelay turns off both Proxyman settings for you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activa esta opción y elige “Configurar repetidor”. ProxyRelay desactivará ambos ajustes de Proxyman."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activa esta opción y elige “Configurar repetidor”. ProxyRelay desactivará ambas opciones de Proxyman."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activez cette option et choisissez « Configurer le relais ». ProxyRelay désactivera les deux réglages de Proxyman."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activez cette option et choisissez « Configurer le relais ». ProxyRelay désactivera les deux réglages de Proxyman."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "इसे चालू करें और “रिले सेटअप करें” चुनें। ProxyRelay, Proxyman की दोनों सेटिंग्ज़ बंद कर देगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nyalakan opsi ini dan pilih “Atur Relai”. ProxyRelay akan mematikan kedua pengaturan Proxyman."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Attiva questa opzione e scegli “Configura relay”. ProxyRelay disattiverà entrambe le impostazioni di Proxyman."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "このスイッチをオンにして「中継を設定」を選ぶと、Proxyman のシステムプロキシと起動時の上書きがオフになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "이 옵션을 켜고 ‘릴레이 설정’을 선택하십시오. ProxyRelay가 두 가지 Proxyman 설정을 모두 끕니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Schakel dit in en kies ‘Configureer relay’. ProxyRelay schakelt beide instellingen van Proxyman uit."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ative esta opção e escolha “Configurar Retransmissor”. O ProxyRelay desativará os dois ajustes do Proxyman."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ative esta opção e selecione “Configurar retransmissor”. O ProxyRelay desativa ambas as definições do Proxyman."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activați această opțiune și alegeți „Configurați releul”. ProxyRelay va dezactiva ambele configurări Proxyman."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Включите этот параметр и выберите «Настроить ретранслятор». ProxyRelay выключит оба параметра в Proxyman."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "เปิดตัวเลือกนี้แล้วเลือก “ตั้งค่ารีเลย์” จากนั้น ProxyRelay จะปิดการตั้งค่าทั้งสองรายการของ Proxyman ให้คุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bu seçeneği açıp “Aktarıcıyı Ayarla”yı seçin. ProxyRelay, Proxyman’ın her iki ayarını da kapatır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "打开此选项并选取“设置中继”，ProxyRelay 会自动关闭 Proxyman 的这两项设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "開啟此選項並選擇「設定中繼」，ProxyRelay會自動關閉Proxyman的這兩項設定。"
           }
         }
       }
@@ -19593,6 +20559,144 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "正在等待中繼"
+          }
+        }
+      }
+    },
+    "With both settings off, other Mac apps can use the VPN without going through Proxyman." : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "عند إيقاف الإعدادين، يمكن لتطبيقات Mac الأخرى استخدام VPN من دون المرور عبر Proxyman."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sind beide Einstellungen deaktiviert, können andere Mac-Apps das VPN ohne Proxyman nutzen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "With both settings off, other Mac apps can use the VPN without going through Proxyman."
+          }
+        },
+        "en-IN" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "With both settings off, other Mac apps can use the VPN without going through Proxyman."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Con ambos ajustes desactivados, las demás apps del Mac pueden usar la VPN sin pasar por Proxyman."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Con ambas opciones desactivadas, las demás apps de la Mac pueden usar la VPN sin pasar por Proxyman."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si les deux réglages sont désactivés, les autres apps du Mac peuvent utiliser le VPN sans passer par Proxyman."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si les deux réglages sont désactivés, les autres apps du Mac peuvent utiliser le VPN sans passer par Proxyman."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "दोनों सेटिंग्ज़ बंद होने पर Mac के अन्य ऐप्स Proxyman से गुज़रे बिना VPN का इस्तेमाल कर सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Jika kedua pengaturan mati, app Mac lain dapat menggunakan VPN tanpa melalui Proxyman."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Con entrambe le impostazioni disattivate, le altre app del Mac possono usare la VPN senza passare da Proxyman."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "どちらもオフにすると、Mac のほかのアプリは Proxyman を経由せずに VPN を使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "두 설정을 모두 끄면 다른 Mac 앱이 Proxyman을 거치지 않고 VPN을 사용할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Als beide instellingen uitstaan, kunnen andere Mac-apps de VPN gebruiken zonder dat het verkeer via Proxyman loopt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Com os dois ajustes desativados, outros apps do Mac podem usar a VPN sem passar pelo Proxyman."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Com ambas as definições desativadas, as outras aplicações do Mac podem usar a VPN sem passar pelo Proxyman."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cu ambele configurări dezactivate, celelalte aplicații de pe Mac pot utiliza VPN-ul fără a trece prin Proxyman."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Когда оба параметра выключены, другие приложения Mac могут использовать VPN без участия Proxyman."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "เมื่อปิดการตั้งค่าทั้งสองรายการ แอปอื่นๆ บน Mac จะใช้ VPN ได้โดยไม่ต้องผ่าน Proxyman"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Her iki ayar da kapalıyken diğer Mac uygulamaları Proxyman üzerinden geçmeden VPN’i kullanabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "关闭这两项设置后，Mac 上的其他 App 可直接使用 VPN，无需经过 Proxyman。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "關閉這兩項設定後，Mac上的其他App便可使用VPN，無須經過Proxyman。"
           }
         }
       }
