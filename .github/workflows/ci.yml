@@ -34,24 +34,25 @@ jobs:
           persist-credentials: false
 
       - name: Build for macOS
-        run: swift build --package-path Host --build-system swiftbuild --configuration release
+        run: swift build --package-path Host --build-system swiftbuild --configuration release --arch arm64
 
       - name: Build the ProxyRelay app
         run: |
           xcodebuild build -workspace ProxyRelayKit.xcworkspace -scheme ProxyRelay \
-            -configuration Release -destination 'platform=macOS' -derivedDataPath .build/App
+            -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/App \
+            DEBUG_INFORMATION_FORMAT=dwarf
 
       - name: Test the Mac relay and CLI without Proxyman
         working-directory: Host
-        run: xcodebuild test -scheme ProxyRelayHost-Package -destination 'platform=macOS'
+        run: xcodebuild test -scheme ProxyRelayHost-Package -destination 'platform=macOS,arch=arm64'
 
       - name: Run package tests without Proxyman
-        run: xcodebuild test -workspace . -scheme ProxyRelayKit -destination 'platform=macOS'
+        run: xcodebuild test -workspace . -scheme ProxyRelayKit -destination 'platform=macOS,arch=arm64'
 
       - name: Build the SDK tests for iOS Simulator
         run: |
           xcodebuild build-for-testing -workspace . -scheme ProxyRelayKit \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -derivedDataPath "$RUNNER_TEMP/SimulatorTests"
 
       - name: Test the SDK on iOS 17, 18, 26 and 27 in order
@@ -103,6 +104,6 @@ jobs:
         run: |
           xcodebuild docbuild -workspace . \
             -scheme ProxyRelayKit \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -derivedDataPath .build/docc \
             OTHER_DOCC_FLAGS=--warnings-as-errors
