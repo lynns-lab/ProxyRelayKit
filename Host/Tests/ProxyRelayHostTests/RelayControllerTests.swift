@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Network
+import Observation
 import Synchronization
 import Testing
 @_spi(ProxyRelayHost) import ProxyRelayKit
@@ -771,7 +772,7 @@ struct RelayControllerTests {
         let model = RelayModel()
         let manual = model.manual
         manual.start(on: .any)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { !manual.isActive || manual.isListening }
         try #require(manual.isListening)
         let current = try proxyStatus(publishedPort: nil, registered: false)
         await model.perform(.status, manage: { _, _ in
@@ -807,7 +808,7 @@ struct RelayControllerTests {
         let model = RelayModel()
         let manual = model.manual
         manual.start(on: .any)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { !manual.isActive || manual.isListening }
         let port = try #require(manual.listeningPort)
         await model.perform(.setup) { _, _ in
             Issue.record("Automatic setup would compete with the manual listener.")
@@ -850,7 +851,7 @@ struct RelayControllerTests {
         let warning = try #require(manual.error)
         let incomplete = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
         try await incomplete.send(Data([5]), endOfStream: true)
-        while manual.connectionError == nil { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { manual.connectionError != nil }
         #expect(manual.error == warning)
         let client = NetworkConnection(to: .hostPort(host: .ipv4(.loopback), port: port)) { TCP() }
         try await client.send(Data([5, 1, 0]))
@@ -865,7 +866,7 @@ struct RelayControllerTests {
     func manualStopDetectsAProxyConfiguredOutsideTheApp() async throws {
         let manual = ManualRelayModel()
         manual.start(on: .any)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { !manual.isActive || manual.isListening }
         try #require(manual.isListening)
         await manual.stop(targetsRelay: {
             try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: "127.0.0.1"))
@@ -882,7 +883,7 @@ struct RelayControllerTests {
     func manualStopRetriesAnUnavailableProxyWithoutWritingSettings() async throws {
         let manual = ManualRelayModel()
         manual.start(on: .any)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { !manual.isActive || manual.isListening }
         try #require(manual.isListening)
         await manual.stop(targetsRelay: { throw POSIXError(.ECONNREFUSED) }) { _ in
             Issue.record("Unexpected change when Proxyman is unavailable")
@@ -901,7 +902,7 @@ struct RelayControllerTests {
     func manualRelayRecognizesLoopbackAliasesWithoutOwningThem(host: String) async throws {
         let manual = ManualRelayModel()
         manual.start(on: .any)
-        while manual.isActive && !manual.isListening { try await Task.sleep(for: .milliseconds(5)) }
+        try await waitForManualRelay { !manual.isActive || manual.isListening }
         try #require(manual.isListening)
         await manual.stop(targetsRelay: {
             try MacProxyStatus.Route.targetsManualRelay(externalProxy(host: host))
@@ -1006,6 +1007,14 @@ struct RelayControllerTests {
         #expect(devices.map(\.symbol) == ["iphone", "ipad", "cable.connector"])
     }
 
+}
+
+@MainActor
+private func waitForManualRelay(_ predicate: @escaping @MainActor @Sendable () -> Bool) async throws {
+    for await ready in Observations(predicate) {
+        if ready { return }
+    }
+    try Task.checkCancellation()
 }
 
 private final class FailedRegistrationCommands: CommandRunning {
