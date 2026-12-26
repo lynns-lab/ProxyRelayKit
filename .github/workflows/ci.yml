@@ -61,6 +61,7 @@ jobs:
           import json
           import os
           import subprocess
+          from pathlib import Path
 
           def simctl(*args):
               return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
@@ -72,6 +73,9 @@ jobs:
           create = ["xcrun", "simctl", "create"]
           if os.environ.get("XCODE_RUNNER_SIMULATOR_TEMPLATES"):
               create = ["/Applications/XcodeHomeRunner.app/Contents/Helpers/xcode-runner", "pool", "create-simulator"]
+
+          derived_data = Path(os.environ["RUNNER_TEMP"]) / "SimulatorTests"
+          manifest, = (derived_data / "Build/Products").glob("*.xctestrun")
 
           def test(major):
               version = max((v for v in available if v[0] == major), default=None)
@@ -86,9 +90,9 @@ jobs:
               device = subprocess.check_output([*create, name, iphone["identifier"], runtime["bundlePath"]], text=True).strip()
               try:
                   subprocess.run([
-                      "xcodebuild", "test-without-building", "-workspace", ".", "-scheme", "ProxyRelayKit",
+                      "xcodebuild", "test-without-building", "-xctestrun", str(manifest),
                       "-destination", f"platform=iOS Simulator,id={device}",
-                      "-derivedDataPath", os.path.join(os.environ["RUNNER_TEMP"], "SimulatorTests"),
+                      "-derivedDataPath", str(derived_data),
                       "-parallel-testing-enabled", "NO", "-only-testing:ProxyRelayKitTests",
                   ], check=True)
               finally:
