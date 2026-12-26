@@ -69,6 +69,10 @@ jobs:
           available = {tuple(map(int, r["version"].split("."))): r for r in runtimes
                        if r["platform"] == "iOS" and r["isAvailable"]}
 
+          create = ["xcrun", "simctl", "create"]
+          if os.environ.get("XCODE_RUNNER_SIMULATOR_TEMPLATES"):
+              create = ["/Applications/XcodeHomeRunner.app/Contents/Helpers/xcode-runner", "pool", "create-simulator"]
+
           def test(major):
               version = max((v for v in available if v[0] == major), default=None)
               if version is None:
@@ -79,7 +83,7 @@ jobs:
                   raise RuntimeError(f"No iPhone available for iOS {runtime['version']}")
               name = f"iOS {runtime['version']} ({runtime['buildversion']})"
               print(f"Testing {name} on {iphone['name']}")
-              device = simctl("create", name, iphone["identifier"], runtime["bundlePath"])
+              device = subprocess.check_output([*create, name, iphone["identifier"], runtime["bundlePath"]], text=True).strip()
               try:
                   subprocess.run([
                       "xcodebuild", "test-without-building", "-workspace", ".", "-scheme", "ProxyRelayKit",
